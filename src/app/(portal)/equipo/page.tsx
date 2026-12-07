@@ -46,31 +46,31 @@ export default async function EquipoPage() {
 
   return (
     <>
-      <Titulo>Equipo</Titulo>
+      <Titulo subtitulo="Quién tiene acceso al portal y con qué rol">Equipo</Titulo>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
-          <ul className="divide-y divide-slate-100">
+        <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-linea">
+          <ul className="divide-y divide-linea">
             {personas.map((p) => (
-              <li key={p.id} className={`px-5 py-4 ${p.activo ? "" : "bg-slate-50 opacity-70"}`}>
+              <li key={p.id} className={`px-5 py-4 ${p.activo ? "" : "bg-fondo opacity-70"}`}>
                 <details>
                   <summary className="flex cursor-pointer list-none items-center gap-3">
                     <Avatar persona={p} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">
-                        {nombreDe(p)} {p.id === yo.id && <span className="text-xs text-slate-400">(tú)</span>}
+                      <p className="truncate text-sm font-semibold text-noche">
+                        {nombreDe(p)} {p.id === yo.id && <span className="text-xs font-normal text-gris">(tú)</span>}
                       </p>
-                      <p className="truncate text-xs text-slate-500">{p.email}</p>
+                      <p className="truncate text-xs text-gris">{p.email}</p>
                     </div>
                     <div className="hidden text-right text-xs sm:block">
-                      <p className="font-medium text-slate-700">{textoRol(p.rol)}</p>
-                      <p className="text-slate-500">{nombreArea(p.area_id)}</p>
+                      <p className="font-medium text-noche">{textoRol(p.rol)}</p>
+                      <p className="text-rojo">{nombreArea(p.area_id)}</p>
                     </div>
-                    {!p.activo && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-600">Sin acceso</span>}
+                    {!p.activo && <span className="rounded-full bg-[#eef0f5] px-2.5 py-0.5 text-xs font-medium text-gris">Sin acceso</span>}
                     {p.activo && p.debe_cambiar_clave && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700">Aún no entra</span>
+                      <span className="rounded-full bg-[#fbf0d9] px-2.5 py-0.5 text-xs font-medium text-[#7a5410]">Aún no entra</span>
                     )}
                   </summary>
-                  <div className="mt-4 rounded-xl bg-slate-50 p-4">
+                  <div className="mt-4 rounded-2xl bg-fondo p-5">
                     <Formulario accion={editarPersona.bind(null, p.id)} className="grid gap-3 sm:grid-cols-3 sm:items-end">
                       <div>
                         <label className={etiqueta}>
@@ -84,7 +84,7 @@ export default async function EquipoPage() {
                       </div>
                     </Formulario>
                     {p.id !== yo.id && (
-                      <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-200 pt-4">
+                      <div className="mt-4 flex flex-wrap gap-2 border-t border-linea pt-4">
                         <BotonConfirmar
                           accion={restablecerClave.bind(null, p.id)}
                           pregunta={`¿Generar una contraseña temporal nueva para ${nombreDe(p)}?`}
@@ -110,11 +110,11 @@ export default async function EquipoPage() {
 
         <div className="space-y-6">
           <Tarjeta>
-            <h2 className="mb-1 font-semibold">Agregar persona</h2>
-            <p className="mb-4 text-xs text-slate-500">Se crea con una contraseña temporal que le envías tú.</p>
-            <ul className="mb-4 space-y-1 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+            <h2 className="titulo-astra mb-2 text-sm tracking-wide">Agregar persona</h2>
+            <p className="mb-4 text-xs text-gris">Se crea con una contraseña temporal que le envías tú.</p>
+            <ul className="mb-5 space-y-1.5 rounded-xl bg-fondo p-4 text-xs text-gris">
               {ROLES.map((r) => (
-                <li key={r.valor}><strong className="text-slate-800">{r.texto}:</strong> {r.detalle}</li>
+                <li key={r.valor}><strong className="text-noche">{r.texto}:</strong> {r.detalle}</li>
               ))}
             </ul>
             <Formulario accion={agregarPersona} className="space-y-4">
@@ -136,14 +136,14 @@ export default async function EquipoPage() {
           </Tarjeta>
 
           <Tarjeta>
-            <h2 className="mb-3 font-semibold">Ajustes</h2>
+            <h2 className="titulo-astra mb-4 text-sm tracking-wide">Ajustes</h2>
             <Formulario accion={cambiarAjustes} className="space-y-3">
-              <label className="flex items-start gap-3 text-sm text-slate-700">
+              <label className="flex items-start gap-3 text-sm text-noche">
                 <input
                   type="checkbox"
                   name="miembros_pueden_crear_areas"
                   defaultChecked={!!ajustes?.miembros_pueden_crear_areas}
-                  className="mt-0.5 size-4 accent-[var(--marca)]"
+                  className="mt-0.5 size-4 accent-noche"
                 />
                 <span>Permitir que cualquier miembro cree áreas nuevas (no solo admin y jefes).</span>
               </label>

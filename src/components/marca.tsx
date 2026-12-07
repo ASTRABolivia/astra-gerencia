@@ -1,13 +1,22 @@
-export function Marca({ claro = false }: { claro?: boolean }) {
+import Image from "next/image";
+import logo from "../../public/logo-astra.png";
+
+/** Logo oficial de ASTRA con la etiqueta "Gerencia", como la de "Gestión 2027" del brochure. */
+export function Marca({ claro = false, grande = false }: { claro?: boolean; grande?: boolean }) {
   return (
-    <div className="flex items-center gap-2.5">
-      <svg viewBox="0 0 32 32" className="size-8" aria-hidden>
-        <circle cx="16" cy="16" r="15" fill="var(--marca)" />
-        <path d="M16 6l2.6 7.4L26 16l-7.4 2.6L16 26l-2.6-7.4L6 16l7.4-2.6z" fill="#fff" />
-      </svg>
-      <div className="leading-tight">
-        <p className={`text-sm font-bold tracking-[0.2em] ${claro ? "text-white" : "text-slate-900"}`}>ASTRA</p>
-        <p className={`text-[11px] ${claro ? "text-slate-400" : "text-slate-500"}`}>Gerencia</p>
+    <div className={`flex items-center ${grande ? "flex-col gap-4 text-center" : "gap-3"}`}>
+      <Image src={logo} alt="ASTRA Bolivia" priority className={grande ? "size-24" : "size-11"} />
+      <div className="leading-none">
+        <p className={`titulo-astra ${grande ? "text-2xl" : "text-base"} ${claro ? "!text-white" : ""}`}>
+          ASTRA Bolivia
+        </p>
+        <span
+          className={`mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+            claro ? "bg-white text-noche" : "bg-noche text-dorado"
+          }`}
+        >
+          Gerencia
+        </span>
       </div>
     </div>
   );

@@ -1,5 +1,13 @@
 import type { Metadata } from "next";
+import { Outfit } from "next/font/google";
 import "./globals.css";
+
+const outfit = Outfit({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "800"],
+  variable: "--fuente-outfit",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Gerencia · ASTRA Bolivia",
@@ -9,8 +17,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es">
-      <body className="min-h-screen bg-slate-50 text-slate-900">{children}</body>
+    <html lang="es" className={outfit.variable}>
+      <body className="min-h-screen bg-fondo font-sans text-tinta">{children}</body>
     </html>
   );
 }

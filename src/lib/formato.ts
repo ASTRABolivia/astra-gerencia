@@ -3,17 +3,17 @@ import type { EstadoTarea, Perfil, Prioridad, Rol, Tarea } from "./tipos";
 export const ZONA = "America/La_Paz";
 
 export const ESTADOS: { valor: EstadoTarea; texto: string; clase: string }[] = [
-  { valor: "pendiente", texto: "Pendiente", clase: "bg-slate-100 text-slate-700 ring-slate-200" },
-  { valor: "en_progreso", texto: "En progreso", clase: "bg-sky-50 text-sky-700 ring-sky-200" },
-  { valor: "en_revision", texto: "En revisión", clase: "bg-violet-50 text-violet-700 ring-violet-200" },
-  { valor: "completada", texto: "Completada", clase: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
-  { valor: "bloqueada", texto: "Bloqueada", clase: "bg-rose-50 text-rose-700 ring-rose-200" },
+  { valor: "pendiente", texto: "Pendiente", clase: "bg-[#eef0f5] text-gris" },
+  { valor: "en_progreso", texto: "En progreso", clase: "bg-[#e3e6f3] text-noche" },
+  { valor: "en_revision", texto: "En revisión", clase: "bg-[#fbf0d9] text-[#7a5410]" },
+  { valor: "completada", texto: "Completada", clase: "bg-emerald-50 text-emerald-800" },
+  { valor: "bloqueada", texto: "Bloqueada", clase: "bg-[#f7e3e1] text-[#8a2a24]" },
 ];
 
 export const PRIORIDADES: { valor: Prioridad; texto: string; clase: string }[] = [
-  { valor: "baja", texto: "Baja", clase: "text-slate-500" },
-  { valor: "media", texto: "Media", clase: "text-amber-600" },
-  { valor: "alta", texto: "Alta", clase: "text-rose-600" },
+  { valor: "baja", texto: "Baja", clase: "text-slate-400" },
+  { valor: "media", texto: "Media", clase: "text-[#a87314]" },
+  { valor: "alta", texto: "Alta", clase: "text-rojo" },
 ];
 
 export const ROLES: { valor: Rol; texto: string; detalle: string }[] = [

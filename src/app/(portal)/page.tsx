@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Barra, ListaTareas, Tarjeta } from "@/components/ui";
+import { Barra, ListaTareas, Pastilla, Seccion, Tarjeta, botonPrincipal } from "@/components/ui";
 import { estaVencida, hoy, nombreDe, puedeCrearTareas, sumarDias } from "@/lib/formato";
 import { obtenerSesion } from "@/lib/sesion";
 import { SELECT_TAREA, type Tarea } from "@/lib/tipos";
@@ -34,56 +34,60 @@ export default async function InicioPage() {
   }
 
   const cifras = [
-    { texto: "Tareas abiertas", valor: abiertas.length, clase: "text-slate-900" },
-    { texto: "Vencidas", valor: vencidas.length, clase: vencidas.length ? "text-rose-600" : "text-slate-900" },
-    { texto: "Entregas en 7 días", valor: semana.length, clase: "text-amber-600" },
-    { texto: "Completadas", valor: completadas, clase: "text-emerald-600" },
+    { texto: "Tareas abiertas", valor: abiertas.length, destacada: false },
+    { texto: "Entregas en 7 días", valor: semana.length, destacada: false },
+    { texto: "Completadas", valor: completadas, destacada: false },
+    { texto: "Vencidas", valor: vencidas.length, destacada: true },
   ];
+
+  const fechaHoy = new Intl.DateTimeFormat("es-BO", { weekday: "long", day: "numeric", month: "long", timeZone: "America/La_Paz" }).format(new Date());
 
   return (
     <>
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div className="mb-10 flex flex-wrap items-end justify-between gap-5">
         <div>
-          <p className="text-sm text-slate-500">
-            {new Intl.DateTimeFormat("es-BO", { weekday: "long", day: "numeric", month: "long", timeZone: "America/La_Paz" }).format(new Date())}
+          <Pastilla>{fechaHoy.charAt(0).toUpperCase() + fechaHoy.slice(1)}</Pastilla>
+          <h1 className="titulo-astra mt-4 text-4xl sm:text-5xl">Hola, {nombreDe(perfil).split(" ")[0]}</h1>
+          <p className="mt-3 text-base font-medium text-rojo">
+            {ve_equipo ? "Así va el trabajo del equipo" : "Así van tus tareas"}
           </p>
-          <h1 className="text-2xl font-semibold tracking-tight">Hola, {nombreDe(perfil).split(" ")[0]}</h1>
         </div>
         {puedeCrearTareas(perfil) && (
-          <Link href="/tareas/nueva" className="rounded-lg bg-[var(--marca)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--marca-oscuro)]">
+          <Link href="/tareas/nueva" className={botonPrincipal}>
             + Nueva tarea
           </Link>
         )}
       </div>
 
-      <div className="mb-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-12 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {cifras.map((c) => (
-          <Tarjeta key={c.texto}>
-            <p className="text-xs font-medium text-slate-500">{c.texto}</p>
-            <p className={`mt-1 text-3xl font-semibold tabular-nums ${c.clase}`}>{c.valor}</p>
-          </Tarjeta>
+          <div
+            key={c.texto}
+            className={`rounded-2xl p-5 ${c.destacada ? "bg-noche text-white" : "bg-white ring-1 ring-linea"}`}
+          >
+            <p className={`text-sm font-medium ${c.destacada ? "text-dorado" : "text-gris"}`}>{c.texto}</p>
+            <p className={`mt-2 text-4xl font-extrabold tabular-nums ${c.destacada ? "text-white" : "text-noche"}`}>{c.valor}</p>
+          </div>
         ))}
       </div>
 
       {ve_equipo && porArea.size > 0 && (
-        <section className="mb-10">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
-            {perfil.rol === "admin" ? "Avance por área" : "Avance de tu área"}
-          </h2>
+        <section className="mb-12">
+          <Seccion className="mb-4">{perfil.rol === "admin" ? "Avance por área" : "Avance de tu área"}</Seccion>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[...porArea.entries()].map(([id, a]) => (
               <Link key={id} href={`/tareas?area=${id}`}>
-                <Tarjeta className="transition hover:ring-slate-300">
-                  <div className="flex items-baseline justify-between">
-                    <p className="font-medium">{a.nombre}</p>
-                    <p className="text-xs text-slate-500">
+                <Tarjeta className="h-full transition hover:ring-noche">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="text-lg font-semibold text-noche">{a.nombre}</p>
+                    <p className="text-xs text-gris">
                       {a.hechas}/{a.total} hechas
                     </p>
                   </div>
-                  <div className="mt-3">
+                  <div className="mt-4">
                     <Barra valor={Math.round(a.avance / a.total)} />
                   </div>
-                  {a.vencidas > 0 && <p className="mt-2 text-xs font-medium text-rose-600">{a.vencidas} vencida(s)</p>}
+                  {a.vencidas > 0 && <p className="mt-3 text-xs font-medium text-rojo">{a.vencidas} vencida(s)</p>}
                 </Tarjeta>
               </Link>
             ))}
@@ -92,9 +96,9 @@ export default async function InicioPage() {
       )}
 
       <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Mis tareas abiertas</h2>
-          <Link href="/tareas?ver=mias" className="text-sm text-[var(--marca)] hover:underline">
+        <div className="mb-4 flex items-center justify-between">
+          <Seccion>Mis tareas abiertas</Seccion>
+          <Link href="/tareas?ver=mias" className="text-sm font-medium text-rojo hover:underline">
             Ver todas las mías →
           </Link>
         </div>

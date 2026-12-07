@@ -1,13 +1,43 @@
 @import "tailwindcss";
 
-/* Colores de marca: cámbialos aquí para que coincidan con la web de ASTRA. */
+/*
+ * Identidad visual de ASTRA Bolivia (tomada del brochure Gestión 2027).
+ * Para cambiar un color de todo el portal, cámbialo solo aquí.
+ */
+@theme {
+  --font-sans: var(--fuente-outfit), ui-sans-serif, system-ui, sans-serif;
+
+  --color-noche: #000422; /* azul noche: paneles, botones, títulos */
+  --color-noche-suave: #141a45; /* hover sobre azul noche */
+  --color-rojo: #b5403a; /* subtítulos y acentos, lo urgente */
+  --color-dorado: #f6d18b; /* texto dorado sobre azul noche */
+  --color-tinta: #000422; /* texto principal */
+  --color-gris: #5d6178; /* texto secundario */
+  --color-linea: #e4e6ee; /* bordes suaves */
+  --color-fondo: #f6f7fb; /* fondo de la página */
+}
+
+/* Compatibilidad con nombres de la V1. */
 :root {
-  --marca: #2546d9;
-  --marca-oscuro: #1b34a8;
-  --noche: #0b1530;
+  --marca: var(--color-noche);
+  --marca-oscuro: var(--color-noche-suave);
+  --noche: var(--color-noche);
 }
 
 body {
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Títulos al estilo del brochure: gruesos y en mayúsculas. */
+.titulo-astra {
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  color: var(--color-noche);
+}
+
+::selection {
+  background: var(--color-dorado);
+  color: var(--color-noche);
 }

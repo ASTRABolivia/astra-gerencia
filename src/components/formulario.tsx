@@ -27,7 +27,7 @@ export function Formulario({
 export function Mensaje({ estado }: { estado: Estado }) {
   if (estado.error) {
     return (
-      <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-rose-200">
+      <p role="alert" className="mt-3 rounded-xl bg-[#f7e3e1] px-3.5 py-2.5 text-sm text-[#8a2a24]">
         {estado.error}
       </p>
     );
@@ -35,7 +35,7 @@ export function Mensaje({ estado }: { estado: Estado }) {
   if (estado.clave) return <ClaveTemporal estado={estado} />;
   if (estado.ok) {
     return (
-      <p role="status" className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 ring-1 ring-emerald-200">
+      <p role="status" className="mt-3 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
         {estado.ok}
       </p>
     );
@@ -47,15 +47,15 @@ function ClaveTemporal({ estado }: { estado: Estado }) {
   const [copiado, setCopiado] = useState(false);
   const mensaje = `Hola, ya tienes acceso al portal de ASTRA.\nEntra en: ${typeof window !== "undefined" ? window.location.origin : ""}/gerencia\nCorreo: ${estado.correo}\nContraseña temporal: ${estado.clave}\nAl entrar te pedirá crear tu propia contraseña.`;
   return (
-    <div className="mt-3 rounded-xl bg-amber-50 p-4 text-sm ring-1 ring-amber-200">
-      <p className="font-medium text-amber-900">{estado.ok}</p>
-      <p className="mt-1 text-amber-800">
+    <div className="mt-3 rounded-2xl bg-noche p-5 text-sm text-white">
+      <p className="font-semibold text-dorado">{estado.ok}</p>
+      <p className="mt-1 text-slate-300">
         Contraseña temporal para <strong>{estado.correo}</strong>:
       </p>
-      <p className="mt-2 select-all rounded-lg bg-white px-3 py-2 font-mono text-base tracking-wider text-slate-900 ring-1 ring-amber-200">
+      <p className="mt-2 select-all rounded-xl bg-white px-3.5 py-2.5 font-mono text-base tracking-wider text-noche">
         {estado.clave}
       </p>
-      <p className="mt-2 text-xs text-amber-800">
+      <p className="mt-2 text-xs text-slate-300">
         Envíasela por un canal privado. No se volverá a mostrar; al entrar, la persona creará su propia contraseña.
       </p>
       <button
@@ -64,7 +64,7 @@ function ClaveTemporal({ estado }: { estado: Estado }) {
           await navigator.clipboard.writeText(mensaje);
           setCopiado(true);
         }}
-        className="mt-3 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700"
+        className="mt-3 rounded-full bg-dorado px-4 py-2 text-xs font-semibold text-noche hover:bg-white"
       >
         {copiado ? "Mensaje copiado ✓" : "Copiar mensaje para enviar"}
       </button>
@@ -83,15 +83,15 @@ export function Boton({
 }) {
   const { pending } = useFormStatus();
   const estilos = {
-    primario: "bg-[var(--marca)] text-white hover:bg-[var(--marca-oscuro)]",
-    secundario: "bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50",
-    peligro: "bg-white text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50",
+    primario: "bg-noche text-white hover:bg-noche-suave",
+    secundario: "bg-white text-noche ring-1 ring-linea hover:bg-fondo",
+    peligro: "bg-white text-rojo ring-1 ring-[#ecc7c3] hover:bg-[#f7e3e1]",
   }[variante];
   return (
     <button
       type="submit"
       disabled={pending}
-      className={`inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-60 ${estilos} ${className}`}
+      className={`inline-flex items-center justify-center rounded-full px-5 py-2.5 text-sm font-medium transition disabled:opacity-60 ${estilos} ${className}`}
     >
       {pending ? "Guardando…" : children}
     </button>

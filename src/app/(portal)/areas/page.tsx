@@ -19,7 +19,7 @@ export default async function AreasPage() {
 
   return (
     <>
-      <Titulo>Áreas</Titulo>
+      <Titulo subtitulo="Cómo se organiza el equipo de ASTRA">Áreas</Titulo>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="grid gap-3 sm:grid-cols-2">
           {areas.map((a) => {
@@ -27,15 +27,15 @@ export default async function AreasPage() {
             const jefes = equipo.filter((p) => p.rol === "jefe");
             return (
               <Tarjeta key={a.id}>
-                <p className="font-semibold">{a.nombre}</p>
-                {a.descripcion && <p className="mt-1 text-sm text-slate-500">{a.descripcion}</p>}
-                <p className="mt-3 text-xs text-slate-500">
+                <p className="titulo-astra text-xl">{a.nombre}</p>
+                {a.descripcion && <p className="mt-2 text-sm font-medium text-rojo">{a.descripcion}</p>}
+                <p className="mt-4 text-xs text-gris">
                   {equipo.length} persona(s)
                   {jefes.length > 0 && ` · Jefe: ${jefes.map(nombreDe).join(", ")}`}
                 </p>
                 {esAdmin && (
-                  <details className="mt-3 border-t border-slate-100 pt-3">
-                    <summary className="cursor-pointer text-xs font-medium text-slate-500">Editar</summary>
+                  <details className="mt-3 border-t border-linea pt-3">
+                    <summary className="cursor-pointer text-xs font-medium text-gris">Editar</summary>
                     <Formulario accion={editarArea.bind(null, a.id)} className="mt-3 space-y-3">
                       <input name="nombre" defaultValue={a.nombre} required className={campo} aria-label="Nombre" />
                       <input name="descripcion" defaultValue={a.descripcion ?? ""} className={campo} aria-label="Descripción" placeholder="Descripción" />
@@ -54,8 +54,8 @@ export default async function AreasPage() {
         </div>
 
         {puedeCrear && (
-          <Tarjeta className="h-fit">
-            <h2 className="mb-4 font-semibold">Nueva área</h2>
+          <Tarjeta className="h-fit !bg-noche !ring-noche [&_label]:!text-white">
+            <h2 className="titulo-astra mb-5 text-sm tracking-wide !text-white">Nueva área</h2>
             <Formulario accion={crearArea} className="space-y-4">
               <div>
                 <label htmlFor="nombre" className={etiqueta}>Nombre</label>
@@ -65,7 +65,7 @@ export default async function AreasPage() {
                 <label htmlFor="descripcion" className={etiqueta}>Descripción (opcional)</label>
                 <input id="descripcion" name="descripcion" className={campo} />
               </div>
-              <Boton className="w-full">Crear área</Boton>
+              <Boton className="w-full !bg-dorado !text-noche hover:!bg-white">Crear área</Boton>
             </Formulario>
           </Tarjeta>
         )}

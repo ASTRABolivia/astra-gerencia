@@ -19,13 +19,13 @@ export default async function NuevaTareaPage() {
 
   return (
     <>
-      <Titulo>Nueva tarea</Titulo>
+      <Titulo subtitulo="Asígnala a alguien del equipo y ponle fecha">Nueva tarea</Titulo>
       <Tarjeta className="max-w-3xl">
         <Formulario accion={crearTarea}>
           <CamposTarea areas={areas ?? []} personas={(personas ?? []) as PersonaResumen[]} perfil={perfil} />
           <div className="mt-6 flex gap-3">
             <Boton>Crear tarea</Boton>
-            <Link href="/tareas" className="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">
+            <Link href="/tareas" className="rounded-full px-5 py-2.5 text-sm text-gris hover:bg-fondo">
               Cancelar
             </Link>
           </div>

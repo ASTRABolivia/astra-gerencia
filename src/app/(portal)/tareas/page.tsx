@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ListaTareas, Titulo, campo } from "@/components/ui";
+import { ListaTareas, Titulo, botonPrincipal, campo } from "@/components/ui";
 import { ESTADOS, nombreDe, puedeCrearTareas } from "@/lib/formato";
 import { obtenerSesion } from "@/lib/sesion";
 import { SELECT_TAREA, type Area, type PersonaResumen, type Tarea } from "@/lib/tipos";
@@ -33,28 +33,29 @@ export default async function TareasPage({ searchParams }: { searchParams: Promi
       <Titulo
         accion={
           puedeCrearTareas(perfil) && (
-            <Link href="/tareas/nueva" className="rounded-lg bg-[var(--marca)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--marca-oscuro)]">
+            <Link href="/tareas/nueva" className={botonPrincipal}>
               + Nueva tarea
             </Link>
           )
         }
+        subtitulo="Todo lo que el equipo tiene en marcha"
       >
         Tareas
       </Titulo>
 
-      <form className="mb-6 grid gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr_auto] lg:items-end">
-        <label className="text-xs font-medium text-slate-500">
+      <form className="mb-6 grid gap-3 rounded-2xl bg-white p-5 ring-1 ring-linea sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr_auto] lg:items-end">
+        <label className="text-xs font-semibold uppercase tracking-wide text-noche">
           Buscar
           <input name="q" defaultValue={f.q} placeholder="Nombre de la tarea" className={campo} />
         </label>
-        <label className="text-xs font-medium text-slate-500">
+        <label className="text-xs font-semibold uppercase tracking-wide text-noche">
           Ver
           <select name="ver" defaultValue={f.ver ?? ""} className={campo}>
             <option value="">Todas las que veo</option>
             <option value="mias">Solo las mías</option>
           </select>
         </label>
-        <label className="text-xs font-medium text-slate-500">
+        <label className="text-xs font-semibold uppercase tracking-wide text-noche">
           Área
           <select name="area" defaultValue={f.area ?? ""} className={campo}>
             <option value="">Todas</option>
@@ -63,7 +64,7 @@ export default async function TareasPage({ searchParams }: { searchParams: Promi
             ))}
           </select>
         </label>
-        <label className="text-xs font-medium text-slate-500">
+        <label className="text-xs font-semibold uppercase tracking-wide text-noche">
           Estado
           <select name="estado" defaultValue={f.estado ?? ""} className={campo}>
             <option value="">Todos</option>
@@ -73,7 +74,7 @@ export default async function TareasPage({ searchParams }: { searchParams: Promi
             ))}
           </select>
         </label>
-        <label className="text-xs font-medium text-slate-500">
+        <label className="text-xs font-semibold uppercase tracking-wide text-noche">
           Responsable
           <select name="responsable" defaultValue={f.responsable ?? ""} className={campo}>
             <option value="">Cualquiera</option>
@@ -84,16 +85,16 @@ export default async function TareasPage({ searchParams }: { searchParams: Promi
           </select>
         </label>
         <div className="flex gap-2">
-          <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">Filtrar</button>
+          <button className="rounded-full bg-noche px-5 py-2.5 text-sm font-medium text-white hover:bg-noche-suave">Filtrar</button>
           {hayFiltros && (
-            <Link href="/tareas" className="rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-slate-100">
+            <Link href="/tareas" className="rounded-full px-4 py-2.5 text-sm text-gris hover:bg-fondo">
               Limpiar
             </Link>
           )}
         </div>
       </form>
 
-      <p className="mb-3 text-sm text-slate-500">{tareas.length} tarea(s)</p>
+      <p className="mb-3 text-sm text-gris">{tareas.length} tarea(s)</p>
       <ListaTareas tareas={tareas} vacio={hayFiltros ? "Ninguna tarea coincide con los filtros." : "Todavía no hay tareas."} />
     </>
   );

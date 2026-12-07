@@ -38,13 +38,13 @@ export default async function TareaPage({ params }: { params: Promise<{ id: stri
 
   return (
     <>
-      <Link href="/tareas" className="text-sm text-slate-500 hover:text-slate-800">← Tareas</Link>
-      <div className="mt-3 mb-6 flex flex-wrap items-start justify-between gap-3">
+      <Link href="/tareas" className="text-sm font-medium text-rojo hover:underline">← Tareas</Link>
+      <div className="mt-4 mb-8 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{tarea.titulo}</h1>
+          <h1 className="titulo-astra text-3xl leading-tight">{tarea.titulo}</h1>
           <div className="mt-2 flex items-center gap-3">
             <InsigniaEstado estado={tarea.estado} />
-            <span className="text-xs text-slate-400">Actualizada {fechaHora(tarea.actualizado_en)}</span>
+            <span className="text-xs text-gris">Actualizada {fechaHora(tarea.actualizado_en)}</span>
           </div>
         </div>
         {gestiona && (
@@ -60,15 +60,15 @@ export default async function TareaPage({ params }: { params: Promise<{ id: stri
             <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
               {datos.map((d) => (
                 <div key={d.k}>
-                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">{d.k}</dt>
-                  <dd className="mt-1 text-sm text-slate-800">{d.v}</dd>
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-rojo">{d.k}</dt>
+                  <dd className="mt-1 text-sm text-noche">{d.v}</dd>
                 </div>
               ))}
             </dl>
             {tarea.descripcion && (
-              <div className="mt-5 border-t border-slate-100 pt-5">
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Detalle</p>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{tarea.descripcion}</p>
+              <div className="mt-5 border-t border-linea pt-5">
+                <p className="text-xs font-semibold uppercase tracking-wide text-rojo">Detalle</p>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-noche">{tarea.descripcion}</p>
               </div>
             )}
           </Tarjeta>
@@ -76,7 +76,7 @@ export default async function TareaPage({ params }: { params: Promise<{ id: stri
           {gestiona && (
             <Tarjeta>
               <details>
-                <summary className="cursor-pointer font-semibold">Editar datos de la tarea</summary>
+                <summary className="titulo-astra cursor-pointer text-sm tracking-wide">Editar datos de la tarea</summary>
                 <Formulario accion={editarTarea.bind(null, tarea.id)} className="mt-4">
                   <CamposTarea tarea={tarea} areas={areas ?? []} personas={(personas ?? []) as PersonaResumen[]} perfil={perfil} />
                   <div className="mt-5"><Boton>Guardar cambios</Boton></div>
@@ -86,8 +86,8 @@ export default async function TareaPage({ params }: { params: Promise<{ id: stri
           )}
 
           <Tarjeta>
-            <h2 className="mb-4 font-semibold">Notas y seguimiento</h2>
-            {notas.length === 0 && <p className="mb-4 text-sm text-slate-500">Aún no hay notas.</p>}
+            <h2 className="titulo-astra mb-5 text-sm tracking-wide">Notas y seguimiento</h2>
+            {notas.length === 0 && <p className="mb-4 text-sm text-gris">Aún no hay notas.</p>}
             <ol className="space-y-4">
               {notas.map((n) => (
                 <li key={n.id} className="flex gap-3">
@@ -95,19 +95,19 @@ export default async function TareaPage({ params }: { params: Promise<{ id: stri
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-x-2">
                       <span className="text-sm font-medium">{nombreDe(n.autor)}</span>
-                      <span className="text-xs text-slate-400">{fechaHora(n.creado_en)}</span>
+                      <span className="text-xs text-gris">{fechaHora(n.creado_en)}</span>
                       {(n.autor_id === perfil.id || perfil.rol === "admin") && (
                         <form action={async () => { "use server"; await borrarNota(n.id, tarea.id); }} className="ml-auto">
-                          <button className="text-xs text-slate-400 hover:text-rose-600">Borrar</button>
+                          <button className="text-xs text-slate-400 hover:text-rojo">Borrar</button>
                         </form>
                       )}
                     </div>
-                    <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{n.texto}</p>
+                    <p className="mt-1.5 whitespace-pre-wrap rounded-xl bg-fondo px-3.5 py-2.5 text-sm text-noche">{n.texto}</p>
                   </div>
                 </li>
               ))}
             </ol>
-            <Formulario accion={agregarNota.bind(null, tarea.id)} className="mt-5 border-t border-slate-100 pt-5">
+            <Formulario accion={agregarNota.bind(null, tarea.id)} className="mt-5 border-t border-linea pt-5">
               <label htmlFor="texto" className="sr-only">Nueva nota</label>
               <textarea id="texto" name="texto" rows={3} required maxLength={4000} className={campo} placeholder="Escribe un avance, una duda o una indicación…" />
               <div className="mt-3">
@@ -120,7 +120,7 @@ export default async function TareaPage({ params }: { params: Promise<{ id: stri
         <div className="space-y-6">
           {(gestiona || esResponsable) && (
             <Tarjeta>
-              <h2 className="mb-4 font-semibold">Actualizar avance</h2>
+              <h2 className="titulo-astra mb-5 text-sm tracking-wide">Actualizar avance</h2>
               <Formulario accion={actualizarAvance.bind(null, tarea.id)} className="space-y-4">
                 <div>
                   <label htmlFor="estado" className={etiqueta}>Estado</label>
