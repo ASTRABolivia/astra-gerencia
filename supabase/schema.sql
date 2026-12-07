@@ -162,6 +162,14 @@ alter table public.ajustes  enable row level security;
 alter table public.tareas   enable row level security;
 alter table public.notas    enable row level security;
 
+-- Permisos de tabla. Los proyectos nuevos de Supabase ya no los dan solos:
+-- sin esto el portal no puede leer el perfil y manda a "cuenta inactiva".
+-- Quién ve o cambia cada fila lo siguen decidiendo las políticas RLS de abajo.
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on public.areas, public.perfiles, public.ajustes, public.tareas, public.notas to authenticated;
+grant all on public.areas, public.perfiles, public.ajustes, public.tareas, public.notas to service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+
 -- Áreas: todos las ven; crean admin, jefes y (si se activa) miembros; solo admin edita o borra.
 create policy areas_ver on public.areas for select to authenticated using (es_activo());
 create policy areas_crear on public.areas for insert to authenticated with check (
