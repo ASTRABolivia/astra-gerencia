@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+/* Colores de marca: cámbialos aquí para que coincidan con la web de ASTRA. */
+:root {
+  --marca: #2546d9;
+  --marca-oscuro: #1b34a8;
+  --noche: #0b1530;
+}
+
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

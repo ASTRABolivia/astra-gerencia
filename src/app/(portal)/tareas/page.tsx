@@ -1,0 +1,100 @@
+import Link from "next/link";
+import { ListaTareas, Titulo, campo } from "@/components/ui";
+import { ESTADOS, nombreDe, puedeCrearTareas } from "@/lib/formato";
+import { obtenerSesion } from "@/lib/sesion";
+import { SELECT_TAREA, type Area, type PersonaResumen, type Tarea } from "@/lib/tipos";
+
+type Filtros = { ver?: string; area?: string; estado?: string; responsable?: string; q?: string };
+
+export default async function TareasPage({ searchParams }: { searchParams: Promise<Filtros> }) {
+  const f = await searchParams;
+  const { supabase, perfil } = await obtenerSesion();
+
+  let consulta = supabase.from("tareas").select(SELECT_TAREA);
+  if (f.ver === "mias") consulta = consulta.eq("responsable_id", perfil.id);
+  if (f.area) consulta = consulta.eq("area_id", f.area);
+  if (f.estado === "abiertas") consulta = consulta.neq("estado", "completada");
+  else if (f.estado) consulta = consulta.eq("estado", f.estado);
+  if (f.responsable === "nadie") consulta = consulta.is("responsable_id", null);
+  else if (f.responsable) consulta = consulta.eq("responsable_id", f.responsable);
+  const busqueda = (f.q ?? "").replace(/[%_,()]/g, " ").trim();
+  if (busqueda) consulta = consulta.ilike("titulo", `%${busqueda}%`);
+
+  const [{ data }, { data: areas }, { data: personas }] = await Promise.all([
+    consulta.order("fecha_entrega", { ascending: true, nullsFirst: false }).order("creado_en", { ascending: false }),
+    supabase.from("areas").select("id, nombre").order("nombre"),
+    supabase.from("perfiles").select("id, nombre, email").eq("activo", true).order("nombre"),
+  ]);
+  const tareas = (data ?? []) as unknown as Tarea[];
+  const hayFiltros = Object.values(f).some(Boolean);
+
+  return (
+    <>
+      <Titulo
+        accion={
+          puedeCrearTareas(perfil) && (
+            <Link href="/tareas/nueva" className="rounded-lg bg-[var(--marca)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--marca-oscuro)]">
+              + Nueva tarea
+            </Link>
+          )
+        }
+      >
+        Tareas
+      </Titulo>
+
+      <form className="mb-6 grid gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr_auto] lg:items-end">
+        <label className="text-xs font-medium text-slate-500">
+          Buscar
+          <input name="q" defaultValue={f.q} placeholder="Nombre de la tarea" className={campo} />
+        </label>
+        <label className="text-xs font-medium text-slate-500">
+          Ver
+          <select name="ver" defaultValue={f.ver ?? ""} className={campo}>
+            <option value="">Todas las que veo</option>
+            <option value="mias">Solo las mías</option>
+          </select>
+        </label>
+        <label className="text-xs font-medium text-slate-500">
+          Área
+          <select name="area" defaultValue={f.area ?? ""} className={campo}>
+            <option value="">Todas</option>
+            {(areas as Pick<Area, "id" | "nombre">[] | null)?.map((a) => (
+              <option key={a.id} value={a.id}>{a.nombre}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs font-medium text-slate-500">
+          Estado
+          <select name="estado" defaultValue={f.estado ?? ""} className={campo}>
+            <option value="">Todos</option>
+            <option value="abiertas">Abiertas (sin completar)</option>
+            {ESTADOS.map((e) => (
+              <option key={e.valor} value={e.valor}>{e.texto}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs font-medium text-slate-500">
+          Responsable
+          <select name="responsable" defaultValue={f.responsable ?? ""} className={campo}>
+            <option value="">Cualquiera</option>
+            <option value="nadie">Sin asignar</option>
+            {(personas as PersonaResumen[] | null)?.map((p) => (
+              <option key={p.id} value={p.id}>{nombreDe(p)}</option>
+            ))}
+          </select>
+        </label>
+        <div className="flex gap-2">
+          <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">Filtrar</button>
+          {hayFiltros && (
+            <Link href="/tareas" className="rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-slate-100">
+              Limpiar
+            </Link>
+          )}
+        </div>
+      </form>
+
+      <p className="mb-3 text-sm text-slate-500">{tareas.length} tarea(s)</p>
+      <ListaTareas tareas={tareas} vacio={hayFiltros ? "Ninguna tarea coincide con los filtros." : "Todavía no hay tareas."} />
+    </>
+  );
+}

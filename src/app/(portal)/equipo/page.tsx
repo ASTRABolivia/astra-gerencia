@@ -1,0 +1,157 @@
+import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
+import { Avatar, Tarjeta, Titulo, campo, etiqueta } from "@/components/ui";
+import { agregarPersona, cambiarAcceso, cambiarAjustes, editarPersona, restablecerClave } from "@/lib/acciones/equipo";
+import { ROLES, nombreDe, textoRol } from "@/lib/formato";
+import { exigirAdmin } from "@/lib/sesion";
+import type { Area, Perfil } from "@/lib/tipos";
+
+function CamposRol({ persona, areas }: { persona?: Perfil; areas: Pick<Area, "id" | "nombre">[] }) {
+  return (
+    <>
+      <div>
+        <label className={etiqueta}>
+          Rol
+          <select name="rol" defaultValue={persona?.rol ?? "miembro"} className={campo}>
+            {ROLES.map((r) => (
+              <option key={r.valor} value={r.valor}>{r.texto}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div>
+        <label className={etiqueta}>
+          Área
+          <select name="area_id" defaultValue={persona?.area_id ?? ""} className={campo}>
+            <option value="">Sin área</option>
+            {areas.map((a) => (
+              <option key={a.id} value={a.id}>{a.nombre}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+    </>
+  );
+}
+
+export default async function EquipoPage() {
+  const { supabase, perfil: yo } = await exigirAdmin();
+  const [{ data: personasData }, { data: areasData }, { data: ajustes }] = await Promise.all([
+    supabase.from("perfiles").select("*").order("activo", { ascending: false }).order("nombre"),
+    supabase.from("areas").select("id, nombre").order("nombre"),
+    supabase.from("ajustes").select("miembros_pueden_crear_areas").eq("id", 1).maybeSingle(),
+  ]);
+  const personas = (personasData ?? []) as Perfil[];
+  const areas = (areasData ?? []) as Pick<Area, "id" | "nombre">[];
+  const nombreArea = (id: string | null) => areas.find((a) => a.id === id)?.nombre ?? "Sin área";
+
+  return (
+    <>
+      <Titulo>Equipo</Titulo>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+          <ul className="divide-y divide-slate-100">
+            {personas.map((p) => (
+              <li key={p.id} className={`px-5 py-4 ${p.activo ? "" : "bg-slate-50 opacity-70"}`}>
+                <details>
+                  <summary className="flex cursor-pointer list-none items-center gap-3">
+                    <Avatar persona={p} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        {nombreDe(p)} {p.id === yo.id && <span className="text-xs text-slate-400">(tú)</span>}
+                      </p>
+                      <p className="truncate text-xs text-slate-500">{p.email}</p>
+                    </div>
+                    <div className="hidden text-right text-xs sm:block">
+                      <p className="font-medium text-slate-700">{textoRol(p.rol)}</p>
+                      <p className="text-slate-500">{nombreArea(p.area_id)}</p>
+                    </div>
+                    {!p.activo && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-600">Sin acceso</span>}
+                    {p.activo && p.debe_cambiar_clave && (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700">Aún no entra</span>
+                    )}
+                  </summary>
+                  <div className="mt-4 rounded-xl bg-slate-50 p-4">
+                    <Formulario accion={editarPersona.bind(null, p.id)} className="grid gap-3 sm:grid-cols-3 sm:items-end">
+                      <div>
+                        <label className={etiqueta}>
+                          Nombre
+                          <input name="nombre" defaultValue={p.nombre} className={campo} />
+                        </label>
+                      </div>
+                      <CamposRol persona={p} areas={areas} />
+                      <div className="sm:col-span-3">
+                        <Boton variante="secundario" className="text-xs">Guardar cambios</Boton>
+                      </div>
+                    </Formulario>
+                    {p.id !== yo.id && (
+                      <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-200 pt-4">
+                        <BotonConfirmar
+                          accion={restablecerClave.bind(null, p.id)}
+                          pregunta={`¿Generar una contraseña temporal nueva para ${nombreDe(p)}?`}
+                          variante="secundario"
+                        >
+                          Restablecer contraseña
+                        </BotonConfirmar>
+                        <BotonConfirmar
+                          accion={cambiarAcceso.bind(null, p.id, !p.activo)}
+                          pregunta={p.activo ? `¿Quitar el acceso a ${nombreDe(p)}?` : `¿Devolver el acceso a ${nombreDe(p)}?`}
+                          variante={p.activo ? "peligro" : "secundario"}
+                        >
+                          {p.activo ? "Quitar acceso" : "Devolver acceso"}
+                        </BotonConfirmar>
+                      </div>
+                    )}
+                  </div>
+                </details>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="space-y-6">
+          <Tarjeta>
+            <h2 className="mb-1 font-semibold">Agregar persona</h2>
+            <p className="mb-4 text-xs text-slate-500">Se crea con una contraseña temporal que le envías tú.</p>
+            <ul className="mb-4 space-y-1 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+              {ROLES.map((r) => (
+                <li key={r.valor}><strong className="text-slate-800">{r.texto}:</strong> {r.detalle}</li>
+              ))}
+            </ul>
+            <Formulario accion={agregarPersona} className="space-y-4">
+              <div>
+                <label className={etiqueta}>
+                  Nombre completo
+                  <input name="nombre" required className={campo} />
+                </label>
+              </div>
+              <div>
+                <label className={etiqueta}>
+                  Correo
+                  <input name="email" type="email" required className={campo} />
+                </label>
+              </div>
+              <CamposRol areas={areas} />
+              <Boton className="w-full">Agregar al equipo</Boton>
+            </Formulario>
+          </Tarjeta>
+
+          <Tarjeta>
+            <h2 className="mb-3 font-semibold">Ajustes</h2>
+            <Formulario accion={cambiarAjustes} className="space-y-3">
+              <label className="flex items-start gap-3 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  name="miembros_pueden_crear_areas"
+                  defaultChecked={!!ajustes?.miembros_pueden_crear_areas}
+                  className="mt-0.5 size-4 accent-[var(--marca)]"
+                />
+                <span>Permitir que cualquier miembro cree áreas nuevas (no solo admin y jefes).</span>
+              </label>
+              <Boton variante="secundario" className="text-xs">Guardar ajuste</Boton>
+            </Formulario>
+          </Tarjeta>
+        </div>
+      </div>
+    </>
+  );
+}
