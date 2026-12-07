@@ -5,7 +5,7 @@
  * Para cambiar un color de todo el portal, cámbialo solo aquí.
  */
 @theme {
-  --font-sans: var(--fuente-outfit), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Outfit Variable", ui-sans-serif, system-ui, sans-serif;
 
   --color-noche: #000422; /* azul noche: paneles, botones, títulos */
   --color-noche-suave: #141a45; /* hover sobre azul noche */
