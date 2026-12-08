@@ -55,3 +55,31 @@ export type Estado = { error?: string; ok?: string; clave?: string; correo?: str
 
 export const SELECT_TAREA =
   "id, titulo, descripcion, area_id, responsable_id, creado_por, fecha_inicio, fecha_entrega, estado, prioridad, avance, creado_en, actualizado_en, area:areas(id, nombre), responsable:perfiles!tareas_responsable_id_fkey(id, nombre, email), creador:perfiles!tareas_creado_por_fkey(id, nombre, email)";
+
+export type Adjunto = {
+  id: string;
+  tarea_id: string;
+  autor_id: string | null;
+  ruta: string;
+  nombre: string;
+  tipo: string;
+  tamano: number;
+  creado_en: string;
+  autor: PersonaResumen | null;
+  /** Link temporal (1 hora) para ver el archivo; lo genera el servidor. */
+  url?: string | null;
+};
+
+export type Enlace = {
+  id: string;
+  tarea_id: string;
+  autor_id: string | null;
+  url: string;
+  titulo: string | null;
+  creado_en: string;
+  autor: PersonaResumen | null;
+};
+
+/** Límites de archivos (deben coincidir con el bucket "adjuntos" en Supabase). */
+export const MAX_ARCHIVO = 50 * 1024 * 1024;
+export const BUCKET_ADJUNTOS = "adjuntos";

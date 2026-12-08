@@ -7,7 +7,7 @@ import { obtenerSesion } from "../sesion";
 import { avisarTareaAsignada } from "../correo";
 import { crearClienteAdmin } from "../supabase/server";
 import { ESTADOS, PRIORIDADES, nombreDe, puedeGestionar } from "../formato";
-import type { Estado, EstadoTarea, Perfil, Prioridad } from "../tipos";
+import { BUCKET_ADJUNTOS, type Estado, type EstadoTarea, type Perfil, type Prioridad } from "../tipos";
 
 const texto = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const opcional = (fd: FormData, k: string) => texto(fd, k) || null;
@@ -120,8 +120,14 @@ export async function actualizarAvance(id: string, _: Estado, fd: FormData): Pro
 
 export async function borrarTarea(id: string): Promise<Estado> {
   const { supabase } = await obtenerSesion();
+  const { data: adjuntos } = await supabase.from("adjuntos").select("ruta").eq("tarea_id", id);
   const { data, error } = await supabase.from("tareas").delete().eq("id", id).select("id");
   if (error || !data?.length) return { error: "No tienes permiso para borrar esta tarea." };
+  // Las fichas se borran solas con la tarea; los archivos de Storage hay que quitarlos aparte.
+  if (adjuntos?.length) {
+    const { error: e } = await crearClienteAdmin().storage.from(BUCKET_ADJUNTOS).remove(adjuntos.map((a) => a.ruta));
+    if (e) console.error("[archivos] No se pudieron borrar los archivos de la tarea:", e);
+  }
   revalidatePath("/", "layout");
   redirect("/tareas");
 }
