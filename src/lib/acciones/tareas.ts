@@ -1,10 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { obtenerSesion } from "../sesion";
-import { ESTADOS, PRIORIDADES, puedeGestionar } from "../formato";
-import type { Estado, EstadoTarea, Prioridad } from "../tipos";
+import { avisarTareaAsignada } from "../correo";
+import { crearClienteAdmin } from "../supabase/server";
+import { ESTADOS, PRIORIDADES, nombreDe, puedeGestionar } from "../formato";
+import type { Estado, EstadoTarea, Perfil, Prioridad } from "../tipos";
 
 const texto = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const opcional = (fd: FormData, k: string) => texto(fd, k) || null;
@@ -28,6 +31,38 @@ function leerTarea(fd: FormData) {
   return { datos } as const;
 }
 
+/**
+ * Envía por correo el aviso de "tarea asignada" después de responder al usuario,
+ * para que guardar la tarea no tenga que esperar al correo.
+ * No avisa si la persona se asigna la tarea a sí misma o si su cuenta está inactiva.
+ */
+function avisarAsignacion(tareaId: string, responsableId: string | null, quien: Perfil) {
+  if (!responsableId || responsableId === quien.id) return;
+  after(async () => {
+    try {
+      const admin = crearClienteAdmin();
+      const [{ data: persona }, { data: tarea }] = await Promise.all([
+        admin.from("perfiles").select("email, nombre, activo").eq("id", responsableId).single(),
+        admin
+          .from("tareas")
+          .select("id, titulo, descripcion, fecha_entrega, prioridad, area:areas(nombre)")
+          .eq("id", tareaId)
+          .single(),
+      ]);
+      if (!persona?.email || !persona.activo || !tarea) return;
+      const area = tarea.area as unknown as { nombre: string } | null;
+      await avisarTareaAsignada({
+        para: persona.email,
+        nombre: nombreDe(persona),
+        asignadoPor: nombreDe(quien),
+        tarea: { ...tarea, area: area?.nombre ?? null },
+      });
+    } catch (e) {
+      console.error("[correo] Error preparando el aviso:", e);
+    }
+  });
+}
+
 export async function crearTarea(_: Estado, fd: FormData): Promise<Estado> {
   const { supabase, perfil } = await obtenerSesion();
   const r = leerTarea(fd);
@@ -41,17 +76,27 @@ export async function crearTarea(_: Estado, fd: FormData): Promise<Estado> {
     .single();
   if (error || !data) return { error: "No se pudo crear la tarea. Revisa los datos." };
 
+  avisarAsignacion(data.id, r.datos.responsable_id, perfil);
   revalidatePath("/", "layout");
   redirect(`/tareas/${data.id}`);
 }
 
 export async function editarTarea(id: string, _: Estado, fd: FormData): Promise<Estado> {
-  const { supabase } = await obtenerSesion();
+  const { supabase, perfil } = await obtenerSesion();
   const r = leerTarea(fd);
   if ("error" in r) return { error: r.error };
 
-  const { error } = await supabase.from("tareas").update(r.datos).eq("id", id);
-  if (error) return { error: "No se pudo guardar. Puede que no tengas permiso para mover la tarea a esa área." };
+  const { data: antes } = await supabase.from("tareas").select("responsable_id").eq("id", id).maybeSingle();
+
+  const { data: guardada, error } = await supabase.from("tareas").update(r.datos).eq("id", id).select("id");
+  if (error || !guardada?.length) {
+    return { error: "No se pudo guardar. Puede que no tengas permiso para mover la tarea a esa área." };
+  }
+
+  // Solo se avisa si la tarea cambió de responsable.
+  if (antes && antes.responsable_id !== r.datos.responsable_id) {
+    avisarAsignacion(id, r.datos.responsable_id, perfil);
+  }
 
   revalidatePath("/", "layout");
   return { ok: "Cambios guardados." };
