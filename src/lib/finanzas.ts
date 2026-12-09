@@ -2,6 +2,7 @@ import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { esJefeDe, estaEnArea } from "./formato";
 import { obtenerSesion } from "./sesion";
+import { HERRAMIENTAS, esCaja, type Caja } from "./finanzas-opciones";
 import type { Area } from "./tipos";
 
 // Listas, tipos y formatos (se pueden usar también en el navegador).
@@ -19,3 +20,10 @@ export const obtenerFinanzas = cache(async () => {
   if (!estaEnArea(sesion.perfil, finanzas.id)) redirect("/");
   return { ...sesion, finanzas, jefe: esJefeDe(sesion.perfil, finanzas.id) };
 });
+
+/** Entidad de la ruta /finanzas/[entidad]. Las rutas viejas (/finanzas/movimientos…) van a ASTRA. */
+export function entidadDeRuta(param: string): Caja {
+  if (esCaja(param)) return param;
+  if ((HERRAMIENTAS as readonly string[]).includes(param)) redirect(`/finanzas/astra/${param}`);
+  notFound();
+}

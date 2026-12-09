@@ -3,7 +3,7 @@ import { Opciones, SeccionFin } from "@/components/finanzas/ui";
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
 import { Tarjeta, Titulo, campo, etiqueta } from "@/components/ui";
 import { cancelarSolicitud, crearSolicitud } from "@/lib/acciones/finanzas";
-import { FACTURAS, SELECT_SOLICITUD, TIPOS_SOLICITUD, type Solicitud } from "@/lib/finanzas";
+import { ENTIDADES, FACTURAS, SELECT_SOLICITUD, TIPOS_SOLICITUD, type Solicitud } from "@/lib/finanzas";
 import { esAdmin } from "@/lib/formato";
 import { obtenerSesion } from "@/lib/sesion";
 
@@ -58,8 +58,15 @@ export default async function SolicitudesPage() {
                 Área
                 <select name="area_id" defaultValue={areas[0]?.id ?? ""} className={campo}>
                   {areas.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
-                  <option value="">General (ASTRA)</option>
+                  <option value="">General</option>
                 </select>
+              </label>
+              <label className={etiqueta}>
+                ¿De qué fondos?
+                <select name="caja" defaultValue="astra" className={campo}>
+                  {ENTIDADES.map((e) => <option key={e.valor} value={e.valor}>{e.texto} · {e.nombre}</option>)}
+                </select>
+                <span className="mt-1 block text-xs font-normal text-gris">Si no sabes, deja ASTRA: Finanzas puede cambiarlo al revisar.</span>
               </label>
               <fieldset>
                 <legend className={etiqueta}>¿Habrá factura?</legend>

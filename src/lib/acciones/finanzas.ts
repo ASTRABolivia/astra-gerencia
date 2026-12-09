@@ -4,14 +4,15 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { avisarSolicitudNueva, avisarSolicitudRevisada } from "../correo";
 import {
-  CATEGORIAS_GASTO,
-  CATEGORIAS_INGRESO,
-  CATEGORIAS_OAS,
   FACTURAS,
   METODOS,
   TIPOS_SOLICITUD,
+  categoriasDe,
+  entidad,
+  esCaja,
   obtenerFinanzas,
   opcion,
+  type Caja,
 } from "../finanzas";
 import { estaEnArea, nombreDe } from "../formato";
 import { obtenerSesion } from "../sesion";
@@ -45,10 +46,16 @@ const refrescar = () => {
 
 // ---------- Movimientos (ingresos y gastos) ----------
 
+const cajaDe = (fd: FormData): Caja | null => {
+  const c = texto(fd, "caja");
+  return esCaja(c) ? c : null;
+};
+
 function leerMovimiento(fd: FormData) {
-  const caja = texto(fd, "caja") === "oas" ? "oas" : "astra";
-  const tipo = caja === "oas" ? "gasto" : texto(fd, "tipo");
-  const categorias = caja === "oas" ? CATEGORIAS_OAS : tipo === "ingreso" ? CATEGORIAS_INGRESO : CATEGORIAS_GASTO;
+  const caja = cajaDe(fd);
+  const tipo = texto(fd, "tipo");
+  if (!caja) return { error: "Entidad no válida." } as const;
+  if (tipo !== "ingreso" && tipo !== "gasto") return { error: "Elige si es ingreso o gasto." } as const;
   const datos = {
     caja,
     tipo,
@@ -56,22 +63,19 @@ function leerMovimiento(fd: FormData) {
     fecha: texto(fd, "fecha"),
     concepto: texto(fd, "concepto"),
     categoria: texto(fd, "categoria") || "otro",
-    area_id: caja === "oas" ? null : opcional(fd, "area_id"),
+    area_id: opcional(fd, "area_id"),
     factura: texto(fd, "factura"),
     nro_factura: texto(fd, "factura") === "con" ? opcional(fd, "nro_factura") : null,
     metodo: texto(fd, "metodo") || "efectivo",
     notas: opcional(fd, "notas"),
-    oas_periodo_id: caja === "oas" ? opcional(fd, "oas_periodo_id") : null,
   };
-  if (tipo !== "ingreso" && tipo !== "gasto") return { error: "Elige si es ingreso o gasto." } as const;
   if (!(datos.monto > 0)) return { error: "Escribe un monto mayor a 0 (en Bs)." } as const;
   if (!FECHA.test(datos.fecha)) return { error: "Pon la fecha." } as const;
   if (datos.concepto.length < 2) return { error: "Escribe el concepto (qué se compró o cobró)." } as const;
-  if (!valido(categorias, datos.categoria)) return { error: "Elige la categoría." } as const;
+  if (!valido(categoriasDe(caja, tipo), datos.categoria)) return { error: "Elige la categoría." } as const;
   if (!valido(FACTURAS, datos.factura)) return { error: "Indica si tiene factura o no." } as const;
   if (!valido(METODOS, datos.metodo)) return { error: "Elige cómo se pagó." } as const;
   if (datos.area_id && !ID.test(datos.area_id)) return { error: "Área no válida." } as const;
-  if (caja === "oas" && !(datos.oas_periodo_id && ID.test(datos.oas_periodo_id))) return { error: "Elige el periodo del OAS." } as const;
   datos.concepto = datos.concepto.slice(0, 160);
   datos.nro_factura = datos.nro_factura?.slice(0, 40) ?? null;
   return { datos } as const;
@@ -84,32 +88,62 @@ export async function registrarMovimiento(_: Estado, fd: FormData): Promise<Esta
   const { error } = await supabase.from("fin_movimientos").insert({ ...r.datos, registrado_por: perfil.id });
   if (error) return { error: "No se pudo registrar el movimiento." };
   refrescar();
-  return { ok: `${r.datos.tipo === "ingreso" ? "Ingreso" : "Gasto"} registrado.` };
+  return { ok: `${r.datos.tipo === "ingreso" ? "Ingreso" : "Gasto"} registrado en ${entidad(r.datos.caja).texto}.` };
 }
 
 export async function editarMovimiento(id: string, _: Estado, fd: FormData): Promise<Estado> {
   const { supabase } = await obtenerFinanzas();
+  const { data: antes } = await supabase.from("fin_movimientos").select("caja, giro_id").eq("id", id).maybeSingle();
+  if (!antes) return { error: "Movimiento no encontrado." };
+  if (antes.giro_id) return { error: "Los giros internos no se editan: bórralo y regístralo de nuevo." };
+  // La entidad no cambia al editar.
+  fd.set("caja", antes.caja);
   const r = leerMovimiento(fd);
   if ("error" in r) return { error: r.error };
-  // La caja (ASTRA u OAS) no cambia al editar.
   const cambios: Partial<typeof r.datos> = { ...r.datos };
   delete cambios.caja;
-  const { data, error } = await supabase
-    .from("fin_movimientos")
-    .update(cambios)
-    .eq("id", id)
-    .select("id");
+  const { data, error } = await supabase.from("fin_movimientos").update(cambios).eq("id", id).select("id");
   if (error || !data?.length) return { error: "No se pudo guardar el movimiento." };
   refrescar();
   return { ok: "Movimiento guardado." };
 }
 
+/** Borra un movimiento (si es un giro interno, se borran sus dos lados). */
 export async function borrarMovimiento(id: string): Promise<Estado> {
   const { supabase } = await obtenerFinanzas();
-  const { data } = await supabase.from("fin_movimientos").delete().eq("id", id).select("id");
+  const { data: m } = await supabase.from("fin_movimientos").select("giro_id").eq("id", id).maybeSingle();
+  const consulta = supabase.from("fin_movimientos").delete();
+  const { data } = await (m?.giro_id ? consulta.eq("giro_id", m.giro_id) : consulta.eq("id", id)).select("id");
   if (!data?.length) return { error: "Solo el jefe de Finanzas puede borrar movimientos." };
   refrescar();
   return {};
+}
+
+/** Giro interno: pasa dinero de una entidad a otra (gasto en una, ingreso en la otra). */
+export async function registrarGiro(_: Estado, fd: FormData): Promise<Estado> {
+  const { supabase } = await obtenerFinanzas();
+  const origen = texto(fd, "origen");
+  const destino = texto(fd, "destino");
+  const m = monto(fd, "monto");
+  const fecha = texto(fd, "fecha");
+  const concepto = texto(fd, "concepto") || "Giro interno";
+  const metodo = texto(fd, "metodo") || "transferencia";
+  if (!esCaja(origen) || !esCaja(destino)) return { error: "Elige de qué entidad sale y a cuál entra." };
+  if (origen === destino) return { error: "El giro debe ser entre dos entidades distintas." };
+  if (!(m > 0)) return { error: "Escribe el monto del giro (en Bs)." };
+  if (!FECHA.test(fecha)) return { error: "Pon la fecha del giro." };
+  if (!valido(METODOS, metodo)) return { error: "Elige cómo se hizo el giro." };
+  const { error } = await supabase.rpc("fin_registrar_giro", {
+    origen,
+    destino,
+    monto: m,
+    fecha,
+    concepto: concepto.slice(0, 120),
+    metodo,
+  });
+  if (error) return { error: "No se pudo registrar el giro." };
+  refrescar();
+  return { ok: `Giro registrado: ${entidad(origen).texto} → ${entidad(destino).texto}.` };
 }
 
 // ---------- Presupuesto por área ----------
@@ -117,6 +151,8 @@ export async function borrarMovimiento(id: string): Promise<Estado> {
 export async function guardarPresupuesto(_: Estado, fd: FormData): Promise<Estado> {
   const { supabase, jefe } = await obtenerFinanzas();
   if (!jefe) return { error: "Solo el jefe de Finanzas fija los presupuestos." };
+  const caja = cajaDe(fd);
+  if (!caja) return { error: "Entidad no válida." };
   const area_id = texto(fd, "area_id");
   const anio = Number(texto(fd, "anio"));
   const m = monto(fd, "monto");
@@ -125,7 +161,10 @@ export async function guardarPresupuesto(_: Estado, fd: FormData): Promise<Estad
   if (!(m >= 0)) return { error: "Escribe el monto del presupuesto (en Bs)." };
   const { error } = await supabase
     .from("fin_presupuestos")
-    .upsert({ area_id, anio, monto: m, notas: opcional(fd, "notas") }, { onConflict: "area_id,anio" });
+    .upsert({ caja, area_id, anio, monto: m, notas: opcional(fd, "notas") }, { onConflict: "caja,area_id,anio" });
+  if (error?.code === "23505") {
+    return { error: "Esta área ya tiene presupuesto en otra entidad ese año. Se podrá tener en varias entidades cuando se publique la versión 3.2." };
+  }
   if (error) return { error: "No se pudo guardar el presupuesto." };
   refrescar();
   revalidatePath("/", "layout");
@@ -135,6 +174,7 @@ export async function guardarPresupuesto(_: Estado, fd: FormData): Promise<Estad
 // ---------- Solicitudes de fondos ----------
 
 type FilaSolicitud = {
+  caja?: string;
   concepto: string;
   detalle: string | null;
   monto: number;
@@ -148,6 +188,7 @@ type FilaSolicitud = {
 export async function crearSolicitud(_: Estado, fd: FormData): Promise<Estado> {
   const { supabase, perfil } = await obtenerSesion();
   const datos = {
+    caja: cajaDe(fd) ?? "astra",
     tipo: texto(fd, "tipo") || "compra",
     concepto: texto(fd, "concepto"),
     detalle: opcional(fd, "detalle"),
@@ -176,7 +217,7 @@ export async function crearSolicitud(_: Estado, fd: FormData): Promise<Estado> {
     try {
       const admin = crearClienteAdmin();
       const [{ data: s }, { data: jefes }] = await Promise.all([
-        admin.from("fin_solicitudes").select("concepto, detalle, monto, tipo, area:areas(nombre)").eq("id", data.id).single(),
+        admin.from("fin_solicitudes").select("caja, concepto, detalle, monto, tipo, area:areas(nombre)").eq("id", data.id).single(),
         admin
           .from("miembros_area")
           .select("perfil:perfiles!inner(id, email, nombre, activo), area:areas!inner(clave)")
@@ -196,6 +237,7 @@ export async function crearSolicitud(_: Estado, fd: FormData): Promise<Estado> {
         para: para.map((p) => ({ email: p.email, nombre: nombreDe(p) })),
         solicitante: quien,
         solicitud: { ...fila, tipo: opcion(TIPOS_SOLICITUD, fila.tipo).texto, area: fila.area?.nombre ?? null },
+        entidad: { texto: entidad(fila.caja).texto, ruta: `/finanzas/${entidad(fila.caja).valor}/solicitudes` },
       });
     } catch (e) {
       console.error("[correo] Error avisando la solicitud:", e);
@@ -248,9 +290,11 @@ export async function revisarSolicitud(id: string, _: Estado, fd: FormData): Pro
   if (estado !== "aprobada" && estado !== "rechazada") return { error: "Elige aprobar o rechazar." };
   const comentario = opcional(fd, "comentario");
   if (estado === "rechazada" && !comentario) return { error: "Cuenta brevemente por qué se rechaza." };
+  // Al aprobar se puede cambiar la entidad que paga.
+  const caja = cajaDe(fd);
   const { data, error } = await supabase
     .from("fin_solicitudes")
-    .update({ estado, comentario })
+    .update(caja ? { estado, comentario, caja } : { estado, comentario })
     .eq("id", id)
     .eq("estado", "pendiente")
     .select("solicitante_id");
@@ -266,17 +310,18 @@ export async function pagarSolicitud(id: string, _: Estado, fd: FormData): Promi
   const { data: s } = await supabase.from("fin_solicitudes").select("*").eq("id", id).maybeSingle();
   if (!s) return { error: "Solicitud no encontrada." };
   if (s.estado !== "aprobada") return { error: "Solo se pagan solicitudes aprobadas." };
+  const caja: Caja = esCaja(s.caja) ? s.caja : "astra";
   const fecha = texto(fd, "fecha");
   const categoria = texto(fd, "categoria") || "otro";
   const metodo = texto(fd, "metodo") || "efectivo";
   const factura = texto(fd, "factura") || s.factura;
   if (!FECHA.test(fecha)) return { error: "Pon la fecha del pago." };
-  if (!valido(CATEGORIAS_GASTO, categoria) || !valido(METODOS, metodo) || !valido(FACTURAS, factura)) {
+  if (!valido(categoriasDe(caja, "gasto"), categoria) || !valido(METODOS, metodo) || !valido(FACTURAS, factura)) {
     return { error: "Revisa la categoría, el método y la factura." };
   }
 
   const { error: e1 } = await supabase.from("fin_movimientos").insert({
-    caja: "astra",
+    caja,
     tipo: "gasto",
     monto: s.monto,
     fecha,
@@ -296,7 +341,7 @@ export async function pagarSolicitud(id: string, _: Estado, fd: FormData): Promi
   if (error || !data?.length) return { error: "Se registró el gasto, pero no se pudo marcar como pagada. Intenta de nuevo." };
   if (data[0].solicitante_id !== perfil.id) avisarAlSolicitante(id, "pagada", nombreDe(perfil));
   refrescar();
-  return { ok: "Pagada. El gasto quedó registrado en Movimientos." };
+  return { ok: `Pagada. El gasto quedó registrado en ${entidad(caja).texto}.` };
 }
 
 /** Volver a "por revisar" (jefe de Finanzas). */
@@ -313,6 +358,7 @@ export async function reabrirSolicitud(id: string): Promise<Estado> {
 export async function crearPendiente(_: Estado, fd: FormData): Promise<Estado> {
   const { supabase, perfil } = await obtenerFinanzas();
   const datos = {
+    caja: cajaDe(fd) ?? "astra",
     tipo: texto(fd, "tipo"),
     contraparte: texto(fd, "contraparte"),
     concepto: texto(fd, "concepto"),
@@ -338,16 +384,17 @@ export async function resolverPendiente(id: string, _: Estado, fd: FormData): Pr
   const { data: p } = await supabase.from("fin_pendientes").select("*").eq("id", id).maybeSingle();
   if (!p || p.estado !== "pendiente") return { error: "Ya estaba resuelto." };
   const tipo = p.tipo === "cobrar" ? "ingreso" : "gasto";
+  const caja: Caja = esCaja(p.caja) ? p.caja : "astra";
   const categoria = texto(fd, "categoria") || "otro";
   const fecha = texto(fd, "fecha");
   const metodo = texto(fd, "metodo") || "efectivo";
   const factura = texto(fd, "factura");
   if (!FECHA.test(fecha)) return { error: "Pon la fecha." };
-  if (!valido(tipo === "ingreso" ? CATEGORIAS_INGRESO : CATEGORIAS_GASTO, categoria) || !valido(METODOS, metodo) || !valido(FACTURAS, factura)) {
+  if (!valido(categoriasDe(caja, tipo), categoria) || !valido(METODOS, metodo) || !valido(FACTURAS, factura)) {
     return { error: "Revisa la categoría, el método y la factura." };
   }
   const { error: e1 } = await supabase.from("fin_movimientos").insert({
-    caja: "astra",
+    caja,
     tipo,
     monto: p.monto,
     fecha,
@@ -363,7 +410,7 @@ export async function resolverPendiente(id: string, _: Estado, fd: FormData): Pr
   if (e1 && e1.code !== "23505") return { error: "No se pudo registrar el movimiento." };
   await supabase.from("fin_pendientes").update({ estado: "hecho", resuelto_en: new Date().toISOString() }).eq("id", id);
   refrescar();
-  return { ok: tipo === "ingreso" ? "Cobrado. El ingreso quedó en Movimientos." : "Pagado. El gasto quedó en Movimientos." };
+  return { ok: `${tipo === "ingreso" ? "Cobrado. El ingreso" : "Pagado. El gasto"} quedó en ${entidad(caja).texto}.` };
 }
 
 export async function borrarPendiente(id: string): Promise<Estado> {

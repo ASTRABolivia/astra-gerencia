@@ -1,10 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { estaEnArea } from "@/lib/formato";
-import { FACTURAS, METODOS, SELECT_MOVIMIENTO, categoriaDe, finDeMes, opcion, type Movimiento } from "@/lib/finanzas";
+import { FACTURAS, METODOS, SELECT_MOVIMIENTO, categoriaDe, entidad, esCaja, esGiro, finDeMes, opcion, type Movimiento } from "@/lib/finanzas";
 import { obtenerSesion } from "@/lib/sesion";
 
-/** Descarga los movimientos de un mes (ASTRA y OAS) en CSV, que se abre con Excel. */
-export async function GET(request: NextRequest) {
+/** Descarga los movimientos de un mes de una entidad en CSV, que se abre con Excel. */
+export async function GET(request: NextRequest, { params }: { params: Promise<{ entidad: string }> }) {
+  const caja = (await params).entidad;
+  if (!esCaja(caja)) return new NextResponse("Entidad no encontrada", { status: 404 });
   const { supabase, perfil } = await obtenerSesion();
   const { data: area } = await supabase.from("areas").select("id").eq("clave", "finanzas").maybeSingle();
   if (!area || !estaEnArea(perfil, area.id)) {
@@ -16,6 +18,7 @@ export async function GET(request: NextRequest) {
   const { data } = await supabase
     .from("fin_movimientos")
     .select(SELECT_MOVIMIENTO)
+    .eq("caja", caja)
     .gte("fecha", `${mes}-01`)
     .lt("fecha", finDeMes(mes))
     .order("fecha");
@@ -26,15 +29,15 @@ export async function GET(request: NextRequest) {
     return /[";\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
   };
   const numero = (n: number) => Number(n).toFixed(2).replace(".", ",");
-  const encabezado = ["Fecha", "Caja", "Tipo", "Concepto", "Categoría", "Área", "Ingreso (Bs)", "Gasto (Bs)", "Factura", "N.º factura", "Método", "Notas"];
+  const encabezado = ["Fecha", "Entidad", "Tipo", "Concepto", "Categoría", "Área", "Ingreso (Bs)", "Gasto (Bs)", "Factura", "N.º factura", "Método", "Notas"];
   const lineas = filas.map((m) =>
     [
       m.fecha,
-      m.caja === "oas" ? "OAS" : "ASTRA",
-      m.tipo === "ingreso" ? "Ingreso" : "Gasto",
+      entidad(m.caja).texto,
+      esGiro(m) ? (m.tipo === "ingreso" ? "Giro recibido" : "Giro enviado") : m.tipo === "ingreso" ? "Ingreso" : "Gasto",
       m.concepto,
       categoriaDe(m.caja, m.tipo, m.categoria),
-      m.caja === "oas" ? "OAS" : (m.area?.nombre ?? "General"),
+      m.area?.nombre ?? "General",
       m.tipo === "ingreso" ? numero(m.monto) : "",
       m.tipo === "gasto" ? numero(m.monto) : "",
       opcion(FACTURAS, m.factura).texto,
@@ -50,7 +53,7 @@ export async function GET(request: NextRequest) {
   return new NextResponse(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="finanzas-astra-${mes}.csv"`,
+      "Content-Disposition": `attachment; filename="finanzas-${caja}-${mes}.csv"`,
     },
   });
 }

@@ -3,16 +3,19 @@ import { Cifra, SeccionFin } from "@/components/finanzas/ui";
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
 import { campo, etiqueta } from "@/components/ui";
 import { cancelarSolicitud, pagarSolicitud, reabrirSolicitud, revisarSolicitud } from "@/lib/acciones/finanzas";
-import { CATEGORIAS_GASTO, FACTURAS, METODOS, SELECT_SOLICITUD, bs, obtenerFinanzas, suma, type Solicitud } from "@/lib/finanzas";
+import { ENTIDADES, FACTURAS, METODOS, SELECT_SOLICITUD, bs, categoriasDe, entidad, entidadDeRuta, obtenerFinanzas, suma, type Solicitud } from "@/lib/finanzas";
 import { hoy } from "@/lib/formato";
 
-/** Finanzas · Solicitudes de fondos de todo el equipo. */
-export default async function SolicitudesFinanzasPage() {
+/** Finanzas · Solicitudes de fondos que paga una entidad. */
+export default async function SolicitudesFinanzasPage({ params }: { params: Promise<{ entidad: string }> }) {
+  const caja = entidadDeRuta((await params).entidad);
+  const e = entidad(caja);
+  const categoriasGasto = categoriasDe(caja, "gasto");
   const { supabase, jefe } = await obtenerFinanzas();
   const dia = hoy();
   const [{ data: abiertas }, { data: historial }] = await Promise.all([
-    supabase.from("fin_solicitudes").select(SELECT_SOLICITUD).in("estado", ["pendiente", "aprobada"]).order("creado_en"),
-    supabase.from("fin_solicitudes").select(SELECT_SOLICITUD).in("estado", ["rechazada", "pagada"]).order("creado_en", { ascending: false }).limit(30),
+    supabase.from("fin_solicitudes").select(SELECT_SOLICITUD).eq("caja", caja).in("estado", ["pendiente", "aprobada"]).order("creado_en"),
+    supabase.from("fin_solicitudes").select(SELECT_SOLICITUD).eq("caja", caja).in("estado", ["rechazada", "pagada"]).order("creado_en", { ascending: false }).limit(30),
   ]);
   const lista = (abiertas ?? []) as unknown as Solicitud[];
   const porRevisar = lista.filter((s) => s.estado === "pendiente");
@@ -29,17 +32,25 @@ export default async function SolicitudesFinanzasPage() {
 
       <section className="mb-10">
         <SeccionFin>Por revisar</SeccionFin>
-        {porRevisar.length === 0 && <p className="text-sm text-gris">No hay solicitudes por revisar.</p>}
+        {porRevisar.length === 0 && <p className="text-sm text-gris">No hay solicitudes por revisar en {e.texto}.</p>}
         {!jefe && porRevisar.length > 0 && <p className="mb-3 text-sm text-gris">Las aprueba o rechaza el jefe de Finanzas.</p>}
         <ul className="grid gap-4 xl:grid-cols-2">
           {porRevisar.map((s) => (
             <TarjetaSolicitud key={s.id} s={s}>
               {jefe && (
                 <Formulario accion={revisarSolicitud.bind(null, s.id)} className="mt-4 border-t border-linea pt-4">
-                  <label className={etiqueta}>
-                    Comentario <span className="font-normal text-gris">(obligatorio si se rechaza)</span>
-                    <input name="comentario" maxLength={300} className={campo} placeholder="Ej.: Aprobado, compra con factura" />
-                  </label>
+                  <div className="grid gap-3 sm:grid-cols-[1fr_10rem]">
+                    <label className={etiqueta}>
+                      Comentario <span className="font-normal text-gris">(obligatorio si se rechaza)</span>
+                      <input name="comentario" maxLength={300} className={campo} placeholder="Ej.: Aprobado, compra con factura" />
+                    </label>
+                    <label className={etiqueta}>
+                      La paga
+                      <select name="caja" defaultValue={caja} className={campo}>
+                        {ENTIDADES.map((x) => <option key={x.valor} value={x.valor}>{x.texto}</option>)}
+                      </select>
+                    </label>
+                  </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button name="decision" value="aprobada" className="rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">
                       Aprobar
@@ -70,8 +81,8 @@ export default async function SolicitudesFinanzasPage() {
                   </label>
                   <label className={etiqueta}>
                     Categoría del gasto
-                    <select name="categoria" defaultValue="materiales" className={campo}>
-                      {CATEGORIAS_GASTO.map((c) => <option key={c.valor} value={c.valor}>{c.texto}</option>)}
+                    <select name="categoria" defaultValue={categoriasGasto[0].valor} className={campo}>
+                      {categoriasGasto.map((c) => <option key={c.valor} value={c.valor}>{c.texto}</option>)}
                     </select>
                   </label>
                   <label className={etiqueta}>
@@ -91,7 +102,7 @@ export default async function SolicitudesFinanzasPage() {
                     <input name="nro_factura" maxLength={40} className={campo} />
                   </label>
                   <div className="sm:col-span-2">
-                    <Boton>Pagar {bs(s.monto)} y registrar el gasto</Boton>
+                    <Boton>Pagar {bs(s.monto)} desde {e.texto}</Boton>
                   </div>
                 </Formulario>
               </details>

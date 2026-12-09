@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Pildora } from "@/components/finanzas/ui";
-import { ESTADOS_SOLICITUD, FACTURAS, TIPOS_SOLICITUD, bs, opcion, type Solicitud } from "@/lib/finanzas";
+import { ESTADOS_SOLICITUD, FACTURAS, TIPOS_SOLICITUD, bs, entidad, opcion, type Solicitud } from "@/lib/finanzas";
 import { fecha, nombreDe } from "@/lib/formato";
 
 /** Tarjeta de una solicitud de fondos (vista de Finanzas y vista de quien la pidió). */
@@ -12,7 +12,7 @@ export function TarjetaSolicitud({ s, mostrarSolicitante = true, children }: { s
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-wide text-rojo">
-            {opcion(TIPOS_SOLICITUD, s.tipo).texto} · {s.area?.nombre ?? "General"}
+            {opcion(TIPOS_SOLICITUD, s.tipo).texto} · {s.area?.nombre ?? "General"} · Fondos de {entidad(s.caja).texto}
           </p>
           <p className="mt-1 text-lg font-bold leading-snug text-noche">{s.concepto}</p>
         </div>

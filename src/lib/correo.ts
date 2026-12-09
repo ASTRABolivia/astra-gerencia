@@ -158,6 +158,8 @@ export async function avisarSolicitudNueva(aviso: {
   para: { email: string; nombre: string }[];
   solicitante: string;
   solicitud: DatosSolicitud;
+  /** Entidad que pagaría (ASTRA, OAS, Patiño) y la ruta de sus solicitudes. */
+  entidad?: { texto: string; ruta: string };
 }): Promise<void> {
   const s = aviso.solicitud;
   for (const p of aviso.para) {
@@ -172,9 +174,10 @@ export async function avisarSolicitudNueva(aviso: {
         ["Monto", bsTexto(s.monto)],
         ["Tipo", s.tipo],
         ["Área", s.area ?? "—"],
+        ...(aviso.entidad ? [["Fondos de", aviso.entidad.texto] as [string, string]] : []),
         ["Pidió", aviso.solicitante],
       ],
-      boton: { texto: "Revisar la solicitud", ruta: "/finanzas/solicitudes" },
+      boton: { texto: "Revisar la solicitud", ruta: aviso.entidad?.ruta ?? "/finanzas/astra/solicitudes" },
     });
   }
 }

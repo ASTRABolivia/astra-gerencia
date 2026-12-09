@@ -2,8 +2,42 @@ import type { PersonaResumen } from "./tipos";
 
 /*
  * Finanzas de ASTRA Bolivia. Todo en bolivianos (Bs).
- * Los montos solo los ven Finanzas y el admin; cada área ve sus solicitudes y su presupuesto.
+ * Tres entidades con cuentas separadas: ASTRA, OAS y Patiño (columna "caja").
+ * Los montos solo los ven Finanzas y el admin; los jefes de área ven el presupuesto de su área.
  */
+
+export const ENTIDADES = [
+  {
+    valor: "astra",
+    texto: "ASTRA",
+    nombre: "ASTRA Bolivia",
+    detalle: "Caja principal de ASTRA Bolivia",
+    punto: "bg-rojo",
+    acento: "text-rojo",
+  },
+  {
+    valor: "oas",
+    texto: "OAS",
+    nombre: "Observatorio Astronómico San Agustín",
+    detalle: "Operaciones del observatorio (aporte de FESA)",
+    punto: "bg-dorado",
+    acento: "text-[#a67c1f]",
+  },
+  {
+    valor: "patino",
+    texto: "Patiño",
+    nombre: "Fundación Patiño",
+    detalle: "Ingresos por talleres y operaciones con la Fundación Patiño",
+    punto: "bg-emerald-600",
+    acento: "text-emerald-700",
+  },
+] as const;
+
+export type Caja = (typeof ENTIDADES)[number]["valor"];
+export const esCaja = (v: string | null | undefined): v is Caja => ENTIDADES.some((e) => e.valor === v);
+export const entidad = (c: string | null | undefined) => ENTIDADES.find((e) => e.valor === c) ?? ENTIDADES[0];
+/** Herramientas de cada entidad (pestañas). */
+export const HERRAMIENTAS = ["movimientos", "presupuestos", "solicitudes", "pendientes"] as const;
 
 export const CATEGORIAS_INGRESO = [
   { valor: "talleres", texto: "Talleres y cursos" },
@@ -23,6 +57,19 @@ export const CATEGORIAS_GASTO = [
   { valor: "personal", texto: "Personal y honorarios" },
   { valor: "marketing", texto: "Publicidad y marketing" },
   { valor: "otro", texto: "Otro gasto" },
+] as const;
+
+export const CATEGORIAS_INGRESO_OAS = [
+  { valor: "aporte_fesa", texto: "Aporte de FESA" },
+  { valor: "visitas", texto: "Visitas y actividades" },
+  { valor: "donacion", texto: "Donaciones" },
+  { valor: "otro", texto: "Otro ingreso" },
+] as const;
+
+export const CATEGORIAS_INGRESO_PATINO = [
+  { valor: "talleres", texto: "Talleres" },
+  { valor: "operaciones", texto: "Operaciones" },
+  { valor: "otro", texto: "Otro ingreso" },
 ] as const;
 
 /** Gastos de operación del Observatorio Astronómico San Agustín. */
@@ -63,7 +110,6 @@ export const ESTADOS_SOLICITUD = [
   { valor: "pagada", texto: "Pagada", clase: "bg-emerald-50 text-emerald-800" },
 ] as const;
 
-export type Caja = "astra" | "oas";
 export type TipoMovimiento = "ingreso" | "gasto";
 export type Factura = (typeof FACTURAS)[number]["valor"];
 export type EstadoSolicitud = (typeof ESTADOS_SOLICITUD)[number]["valor"];
@@ -76,11 +122,21 @@ export function opcion<T extends { valor: string }>(lista: readonly T[], valor: 
 
 type OpcionSimple = { readonly valor: string; readonly texto: string };
 
-/** Lista de categorías que corresponde a la caja y al tipo de movimiento. */
-export const categoriasDe = (caja: Caja, tipo: TipoMovimiento): readonly OpcionSimple[] =>
-  caja === "oas" ? CATEGORIAS_OAS : tipo === "ingreso" ? CATEGORIAS_INGRESO : CATEGORIAS_GASTO;
+/** Lista de categorías que corresponde a la entidad y al tipo de movimiento. */
+export function categoriasDe(caja: Caja, tipo: TipoMovimiento): readonly OpcionSimple[] {
+  if (caja === "oas") return tipo === "ingreso" ? CATEGORIAS_INGRESO_OAS : CATEGORIAS_OAS;
+  if (caja === "patino") return tipo === "ingreso" ? CATEGORIAS_INGRESO_PATINO : CATEGORIAS_GASTO;
+  return tipo === "ingreso" ? CATEGORIAS_INGRESO : CATEGORIAS_GASTO;
+}
 
-export const categoriaDe = (caja: Caja, tipo: TipoMovimiento, valor: string) => opcion(categoriasDe(caja, tipo), valor).texto;
+/** Categoría especial de los giros internos entre entidades. */
+export const GIRO = "giro";
+export const esGiro = (m: { categoria: string }) => m.categoria === GIRO;
+/** Ingresos y gastos "de verdad" (sin contar los giros entre entidades). */
+export const sinGiros = <T extends { categoria: string }>(lista: readonly T[]) => lista.filter((m) => !esGiro(m));
+
+export const categoriaDe = (caja: Caja, tipo: TipoMovimiento, valor: string) =>
+  valor === GIRO ? "Giro interno" : opcion(categoriasDe(caja, tipo), valor).texto;
 
 /** 1234.5 → "Bs 1.234,50" */
 export function bs(n: number | string | null | undefined): string {
@@ -117,6 +173,7 @@ export type Movimiento = {
   oas_periodo_id: string | null;
   solicitud_id: string | null;
   pendiente_id: string | null;
+  giro_id: string | null;
   registrado_por: string | null;
   creado_en: string;
   area: { id: string; nombre: string } | null;
@@ -127,6 +184,7 @@ export const SELECT_MOVIMIENTO =
 
 export type Solicitud = {
   id: string;
+  caja: Caja;
   solicitante_id: string;
   area_id: string | null;
   tipo: TipoSolicitud;
@@ -150,6 +208,7 @@ export const SELECT_SOLICITUD =
 
 export type Pendiente = {
   id: string;
+  caja: Caja;
   tipo: "cobrar" | "pagar";
   contraparte: string;
   concepto: string;
@@ -175,7 +234,7 @@ export type PeriodoOas = {
   creado_en: string;
 };
 
-export type Presupuesto = { id: string; area_id: string; anio: number; monto: number; notas: string | null };
+export type Presupuesto = { id: string; caja: Caja; area_id: string; anio: number; monto: number; notas: string | null };
 
-/** Monto fijo que FESA paga para las operaciones del OAS. */
+/** Monto de referencia que FESA paga para las operaciones del OAS. */
 export const MONTO_FESA = 8880.8;

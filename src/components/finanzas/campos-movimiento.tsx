@@ -2,22 +2,18 @@
 
 import { useState } from "react";
 import { campo, etiqueta } from "@/components/ui";
-import { FACTURAS, METODOS, categoriasDe, type Caja, type Movimiento, type PeriodoOas, type TipoMovimiento } from "@/lib/finanzas-opciones";
+import { FACTURAS, METODOS, categoriasDe, entidad, type Caja, type Movimiento, type TipoMovimiento } from "@/lib/finanzas-opciones";
 
-/** Campos para registrar o editar un ingreso/gasto (ASTRA) o un gasto del OAS. */
+/** Campos para registrar o editar un ingreso o gasto de una entidad (ASTRA, OAS o Patiño). */
 export function CamposMovimiento({
   caja,
   hoy,
   areas = [],
-  periodos = [],
-  periodoInicial,
   m,
 }: {
   caja: Caja;
   hoy: string;
   areas?: { id: string; nombre: string }[];
-  periodos?: Pick<PeriodoOas, "id" | "nombre">[];
-  periodoInicial?: string;
   m?: Movimiento;
 }) {
   const [tipo, setTipo] = useState<TipoMovimiento>(m?.tipo ?? "gasto");
@@ -28,8 +24,7 @@ export function CamposMovimiento({
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <input type="hidden" name="caja" value={caja} />
-      {caja === "astra" ? (
-        <fieldset className="sm:col-span-2">
+      <fieldset className="sm:col-span-2">
           <legend className={etiqueta}>Tipo</legend>
           <div className="mt-1.5 grid grid-cols-2 gap-2">
             {(["ingreso", "gasto"] as const).map((t) => (
@@ -50,19 +45,6 @@ export function CamposMovimiento({
             ))}
           </div>
         </fieldset>
-      ) : (
-        <>
-          <input type="hidden" name="tipo" value="gasto" />
-          <label htmlFor={id("periodo")} className={`${etiqueta} sm:col-span-2`}>
-            Periodo del OAS
-            <select id={id("periodo")} name="oas_periodo_id" required defaultValue={m?.oas_periodo_id ?? periodoInicial ?? periodos[0]?.id} className={campo}>
-              {periodos.map((p) => (
-                <option key={p.id} value={p.id}>{p.nombre}</option>
-              ))}
-            </select>
-          </label>
-        </>
-      )}
       <label htmlFor={id("monto")} className={etiqueta}>
         Monto (Bs)
         <input id={id("monto")} name="monto" required inputMode="decimal" defaultValue={m ? Number(m.monto).toFixed(2).replace(".", ",") : ""} className={campo} placeholder="0,00" />
@@ -80,7 +62,13 @@ export function CamposMovimiento({
           maxLength={160}
           defaultValue={m?.concepto}
           className={campo}
-          placeholder={caja === "oas" ? "Ej.: Mantenimiento del telescopio" : tipo === "ingreso" ? "Ej.: Taller de cohetería, Colegio X" : "Ej.: Compra de tubos de cartón"}
+          placeholder={
+            caja === "oas"
+              ? tipo === "ingreso" ? "Ej.: Aporte de FESA, gestión 2027" : "Ej.: Mantenimiento del telescopio"
+              : caja === "patino"
+                ? tipo === "ingreso" ? "Ej.: Talleres de noviembre con la Fundación Patiño" : "Ej.: Materiales para el taller"
+                : tipo === "ingreso" ? "Ej.: Taller de cohetería, Colegio X" : "Ej.: Compra de tubos de cartón"
+          }
         />
       </label>
       <label htmlFor={id("categoria")} className={etiqueta}>
@@ -91,37 +79,24 @@ export function CamposMovimiento({
           ))}
         </select>
       </label>
-      {caja === "astra" ? (
-        <label htmlFor={id("area")} className={etiqueta}>
-          Área
-          <select id={id("area")} name="area_id" defaultValue={m?.area_id ?? ""} className={campo}>
-            <option value="">General (ASTRA)</option>
-            {areas.map((a) => (
-              <option key={a.id} value={a.id}>{a.nombre}</option>
-            ))}
-          </select>
-        </label>
-      ) : (
-        <label htmlFor={id("metodo")} className={etiqueta}>
-          Método
-          <select id={id("metodo")} name="metodo" defaultValue={m?.metodo ?? "efectivo"} className={campo}>
-            {METODOS.map((x) => (
-              <option key={x.valor} value={x.valor}>{x.texto}</option>
-            ))}
-          </select>
-        </label>
-      )}
-      {caja === "astra" && (
-        <label htmlFor={id("metodo")} className={etiqueta}>
-          Método
-          <select id={id("metodo")} name="metodo" defaultValue={m?.metodo ?? "efectivo"} className={campo}>
-            {METODOS.map((x) => (
-              <option key={x.valor} value={x.valor}>{x.texto}</option>
-            ))}
-          </select>
-        </label>
-      )}
-      <fieldset className={caja === "astra" ? "" : "sm:col-span-2"}>
+      <label htmlFor={id("area")} className={etiqueta}>
+        Área
+        <select id={id("area")} name="area_id" defaultValue={m?.area_id ?? ""} className={campo}>
+          <option value="">General ({entidad(caja).texto})</option>
+          {areas.map((a) => (
+            <option key={a.id} value={a.id}>{a.nombre}</option>
+          ))}
+        </select>
+      </label>
+      <label htmlFor={id("metodo")} className={etiqueta}>
+        Método
+        <select id={id("metodo")} name="metodo" defaultValue={m?.metodo ?? "efectivo"} className={campo}>
+          {METODOS.map((x) => (
+            <option key={x.valor} value={x.valor}>{x.texto}</option>
+          ))}
+        </select>
+      </label>
+      <fieldset>
         <legend className={etiqueta}>Factura</legend>
         <div className="mt-1.5 grid grid-cols-2 gap-2">
           {FACTURAS.map((f) => (

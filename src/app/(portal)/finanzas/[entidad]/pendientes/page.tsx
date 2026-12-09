@@ -2,16 +2,18 @@ import { Cifra, Opciones, SeccionFin } from "@/components/finanzas/ui";
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
 import { Tarjeta, campo, etiqueta } from "@/components/ui";
 import { borrarPendiente, crearPendiente, resolverPendiente } from "@/lib/acciones/finanzas";
-import { CATEGORIAS_GASTO, CATEGORIAS_INGRESO, FACTURAS, METODOS, SELECT_PENDIENTE, bs, obtenerFinanzas, suma, type Pendiente } from "@/lib/finanzas";
+import { FACTURAS, METODOS, SELECT_PENDIENTE, bs, categoriasDe, entidad, entidadDeRuta, obtenerFinanzas, suma, type Pendiente } from "@/lib/finanzas";
 import { fecha, hoy } from "@/lib/formato";
 
-/** Finanzas · Lo que nos deben y lo que debemos. */
-export default async function PendientesPage() {
+/** Finanzas · Lo que le deben y lo que debe una entidad. */
+export default async function PendientesPage({ params }: { params: Promise<{ entidad: string }> }) {
+  const caja = entidadDeRuta((await params).entidad);
+  const e = entidad(caja);
   const { supabase, jefe } = await obtenerFinanzas();
   const dia = hoy();
   const [{ data }, { data: hechos }, { data: areas }] = await Promise.all([
-    supabase.from("fin_pendientes").select(SELECT_PENDIENTE).eq("estado", "pendiente").order("fecha_limite", { ascending: true, nullsFirst: false }),
-    supabase.from("fin_pendientes").select(SELECT_PENDIENTE).eq("estado", "hecho").order("resuelto_en", { ascending: false }).limit(20),
+    supabase.from("fin_pendientes").select(SELECT_PENDIENTE).eq("caja", caja).eq("estado", "pendiente").order("fecha_limite", { ascending: true, nullsFirst: false }),
+    supabase.from("fin_pendientes").select(SELECT_PENDIENTE).eq("caja", caja).eq("estado", "hecho").order("resuelto_en", { ascending: false }).limit(20),
     supabase.from("areas").select("id, nombre").order("nombre"),
   ]);
   const pendientes = (data ?? []) as unknown as Pendiente[];
@@ -20,7 +22,7 @@ export default async function PendientesPage() {
 
   const columna = (tipo: "cobrar" | "pagar") => {
     const lista = pendientes.filter((p) => p.tipo === tipo);
-    const categorias = tipo === "cobrar" ? CATEGORIAS_INGRESO : CATEGORIAS_GASTO;
+    const categorias = categoriasDe(caja, tipo === "cobrar" ? "ingreso" : "gasto");
     return (
       <section>
         <SeccionFin accion={<span className="text-sm font-bold tabular-nums text-noche">{bs(suma(lista))}</span>}>
@@ -50,7 +52,7 @@ export default async function PendientesPage() {
                   </label>
                   <label className={etiqueta}>
                     Categoría
-                    <select name="categoria" defaultValue={tipo === "cobrar" ? "talleres" : "servicios"} className={campo}>
+                    <select name="categoria" defaultValue={categorias[0].valor} className={campo}>
                       {categorias.map((c) => <option key={c.valor} value={c.valor}>{c.texto}</option>)}
                     </select>
                   </label>
@@ -106,8 +108,9 @@ export default async function PendientesPage() {
         {columna("pagar")}
         <div>
           <Tarjeta className="xl:sticky xl:top-6">
-            <SeccionFin>Anotar pendiente</SeccionFin>
+            <SeccionFin>Anotar pendiente en {e.texto}</SeccionFin>
             <Formulario accion={crearPendiente} className="space-y-3">
+              <input type="hidden" name="caja" value={caja} />
               <fieldset>
                 <legend className={etiqueta}>Tipo</legend>
                 <Opciones nombre="tipo" opciones={[{ valor: "cobrar", texto: "Nos deben" }, { valor: "pagar", texto: "Debemos" }]} />
@@ -133,7 +136,7 @@ export default async function PendientesPage() {
               <label className={etiqueta}>
                 Área
                 <select name="area_id" defaultValue="" className={campo}>
-                  <option value="">General (ASTRA)</option>
+                  <option value="">General ({e.texto})</option>
                   {(areas ?? []).map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
                 </select>
               </label>
