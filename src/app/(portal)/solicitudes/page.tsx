@@ -27,10 +27,18 @@ export default async function SolicitudesPage() {
             <Formulario accion={crearSolicitud} className="space-y-4">
               <fieldset>
                 <legend className={etiqueta}>Tipo</legend>
-                <Opciones nombre="tipo" opciones={TIPOS_SOLICITUD} valor="compra" columnas={3} />
-                <p className="mt-1.5 text-xs text-gris">
-                  {TIPOS_SOLICITUD.map((t) => `${t.texto}: ${t.detalle.toLowerCase()}`).join(" · ")}.
-                </p>
+                <div className="mt-1.5 space-y-2">
+                  {TIPOS_SOLICITUD.map((t) => (
+                    <label
+                      key={t.valor}
+                      className="group block cursor-pointer rounded-xl bg-white px-4 py-3 ring-1 ring-linea transition has-checked:bg-noche has-checked:ring-noche has-focus-visible:ring-2 has-focus-visible:ring-dorado"
+                    >
+                      <input type="radio" name="tipo" value={t.valor} required defaultChecked={t.valor === "compra"} className="sr-only" />
+                      <b className="block text-sm font-semibold text-noche group-has-checked:text-white">{t.texto}</b>
+                      <span className="mt-0.5 block text-xs text-gris group-has-checked:text-slate-300">{t.detalle}.</span>
+                    </label>
+                  ))}
+                </div>
               </fieldset>
               <label className={etiqueta}>
                 ¿Para qué es?

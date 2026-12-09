@@ -53,7 +53,7 @@ export const FACTURAS = [
 export const TIPOS_SOLICITUD = [
   { valor: "compra", texto: "Compra", detalle: "Finanzas compra o paga directamente" },
   { valor: "reembolso", texto: "Reembolso", detalle: "Ya lo pagaste tú y pides que te devuelvan" },
-  { valor: "adelanto", texto: "Adelanto de fondos", detalle: "Recibes el dinero antes y luego rindes cuentas" },
+  { valor: "adelanto", texto: "Adelanto", detalle: "Recibes el dinero antes y luego rindes cuentas" },
 ] as const;
 
 export const ESTADOS_SOLICITUD = [
