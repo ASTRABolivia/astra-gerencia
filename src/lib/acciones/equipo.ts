@@ -4,8 +4,7 @@ import { randomInt } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { crearClienteAdmin } from "../supabase/server";
 import { exigirAdmin } from "../sesion";
-import { ROLES } from "../formato";
-import type { Estado, Rol } from "../tipos";
+import { MAX_AREAS, type Estado, type RolArea } from "../tipos";
 
 /** Contraseña temporal fácil de dictar: sin letras que se confunden (0/O, 1/l). */
 function claveTemporal(): string {
@@ -15,19 +14,45 @@ function claveTemporal(): string {
   return `${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8)}`;
 }
 
-function leerRolArea(fd: FormData) {
-  const rol = String(fd.get("rol") ?? "miembro") as Rol;
-  const area_id = String(fd.get("area_id") ?? "") || null;
-  if (!ROLES.some((r) => r.valor === rol)) return { error: "Rol no válido." } as const;
-  if (rol === "jefe" && !area_id) return { error: "Un jefe de área necesita un área asignada." } as const;
-  return { rol, area_id } as const;
+/**
+ * Lee el tipo de cuenta (admin o integrante) y hasta 2 áreas con su rol.
+ * Campos: rol, area1, rol1, area2, rol2.
+ */
+function leerRolAreas(fd: FormData) {
+  const rol = String(fd.get("rol") ?? "miembro") === "admin" ? ("admin" as const) : ("miembro" as const);
+  const areas: { area_id: string; rol_area: RolArea }[] = [];
+  for (let i = 1; i <= MAX_AREAS; i++) {
+    const area_id = String(fd.get(`area${i}`) ?? "");
+    const rol_area: RolArea = String(fd.get(`rol${i}`) ?? "miembro") === "jefe" ? "jefe" : "miembro";
+    if (!area_id) continue;
+    if (areas.some((a) => a.area_id === area_id)) return { error: "Elegiste la misma área dos veces." } as const;
+    areas.push({ area_id, rol_area });
+  }
+  return { rol, areas } as const;
+}
+
+/**
+ * Guarda tipo de cuenta y áreas. Primero el perfil (con area_id vacío, columna de la V2)
+ * y luego las áreas: el puente con la V2 borra las áreas viejas al vaciar esa columna.
+ */
+async function guardarRolAreas(id: string, nombre: string, ra: { rol: "admin" | "miembro"; areas: { area_id: string; rol_area: RolArea }[] }, extra: Record<string, unknown> = {}) {
+  const admin = crearClienteAdmin();
+  const { error } = await admin.from("perfiles").update({ nombre, rol: ra.rol, area_id: null, ...extra }).eq("id", id);
+  if (error) return false;
+  const { error: e1 } = await admin.from("miembros_area").delete().eq("perfil_id", id);
+  if (e1) return false;
+  if (ra.areas.length) {
+    const { error: e2 } = await admin.from("miembros_area").insert(ra.areas.map((a) => ({ perfil_id: id, ...a })));
+    if (e2) return false;
+  }
+  return true;
 }
 
 export async function agregarPersona(_: Estado, fd: FormData): Promise<Estado> {
   await exigirAdmin();
   const nombre = String(fd.get("nombre") ?? "").trim();
   const email = String(fd.get("email") ?? "").trim().toLowerCase();
-  const ra = leerRolArea(fd);
+  const ra = leerRolAreas(fd);
   if ("error" in ra) return { error: ra.error };
   if (nombre.length < 2) return { error: "Escribe el nombre." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "El correo no es válido." };
@@ -45,11 +70,8 @@ export async function agregarPersona(_: Estado, fd: FormData): Promise<Estado> {
     return { error: "No se pudo crear la cuenta. Intenta de nuevo." };
   }
 
-  const { error: e2 } = await admin
-    .from("perfiles")
-    .update({ nombre, rol: ra.rol, area_id: ra.area_id, activo: true, debe_cambiar_clave: true })
-    .eq("id", data.user.id);
-  if (e2) return { error: "La cuenta se creó, pero no se pudo asignar el rol. Edítalo en la lista." };
+  const ok = await guardarRolAreas(data.user.id, nombre, ra, { activo: true, debe_cambiar_clave: true });
+  if (!ok) return { error: "La cuenta se creó, pero no se pudieron asignar sus áreas. Edítala en la lista." };
 
   revalidatePath("/equipo");
   return { ok: `${nombre} ya puede entrar.`, clave, correo: email };
@@ -58,15 +80,12 @@ export async function agregarPersona(_: Estado, fd: FormData): Promise<Estado> {
 export async function editarPersona(id: string, _: Estado, fd: FormData): Promise<Estado> {
   const { perfil } = await exigirAdmin();
   const nombre = String(fd.get("nombre") ?? "").trim();
-  const ra = leerRolArea(fd);
+  const ra = leerRolAreas(fd);
   if ("error" in ra) return { error: ra.error };
   if (id === perfil.id && ra.rol !== "admin") return { error: "No puedes quitarte el rol de administrador a ti mismo." };
 
-  const { error } = await crearClienteAdmin()
-    .from("perfiles")
-    .update({ nombre, rol: ra.rol, area_id: ra.area_id })
-    .eq("id", id);
-  if (error) return { error: "No se pudo guardar." };
+  const ok = await guardarRolAreas(id, nombre, ra);
+  if (!ok) return { error: "No se pudo guardar." };
   revalidatePath("/", "layout");
   return { ok: "Guardado." };
 }

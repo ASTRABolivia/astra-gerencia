@@ -1,20 +1,31 @@
 import Link from "next/link";
 import { Marca } from "@/components/marca";
-import { Navegacion } from "@/components/navegacion";
+import { Navegacion, type Vista } from "@/components/navegacion";
 import { Avatar } from "@/components/ui";
 import { cerrarSesion } from "@/lib/acciones/auth";
-import { nombreDe, puedeCrearTareas, textoRol } from "@/lib/formato";
+import { esAdmin, nombreDe, puedeCrearTareas, rutaArea, textoRoles } from "@/lib/formato";
 import { obtenerSesion } from "@/lib/sesion";
+import type { AreaResumen } from "@/lib/tipos";
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
-  const { perfil } = await obtenerSesion();
+  const { supabase, perfil } = await obtenerSesion();
+
+  // El admin ve todas las áreas; los demás, solo las suyas (máximo 2).
+  let areas: AreaResumen[] = perfil.areas.flatMap((m) => (m.area ? [m.area] : []));
+  if (esAdmin(perfil)) {
+    const { data } = await supabase.from("areas").select("id, nombre, clave").order("nombre");
+    areas = (data ?? []) as AreaResumen[];
+  }
+  // ARL primero: es la primera área con herramientas propias.
+  areas.sort((a, b) => Number(b.clave === "arl") - Number(a.clave === "arl") || a.nombre.localeCompare(b.nombre));
+  const vistas: Vista[] = areas.map((a) => ({ href: rutaArea(a), texto: a.clave === "arl" ? "ARL Investigación" : a.nombre, arl: a.clave === "arl" }));
 
   const enlaces = [
     { href: "/", texto: "Inicio" },
     { href: "/tareas", texto: "Tareas" },
     ...(puedeCrearTareas(perfil) ? [{ href: "/tareas/nueva", texto: "Nueva tarea" }] : []),
     { href: "/areas", texto: "Áreas" },
-    ...(perfil.rol === "admin" ? [{ href: "/equipo", texto: "Equipo" }] : []),
+    ...(esAdmin(perfil) ? [{ href: "/equipo", texto: "Equipo" }] : []),
   ];
 
   return (
@@ -28,13 +39,13 @@ export default async function PortalLayout({ children }: { children: React.React
             <button className="rounded-full px-3 py-1 text-xs text-slate-300 ring-1 ring-white/20 hover:text-white">Salir</button>
           </form>
         </div>
-        <Navegacion enlaces={enlaces} />
+        <Navegacion enlaces={enlaces} vistas={vistas} />
         <div className="mt-auto hidden border-t border-white/10 pt-5 lg:block">
           <div className="flex items-center gap-3">
             <Avatar persona={perfil} claro />
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-white">{nombreDe(perfil)}</p>
-              <p className="text-xs text-dorado">{textoRol(perfil.rol)}</p>
+              <p className="text-xs leading-snug text-dorado">{textoRoles(perfil)}</p>
             </div>
           </div>
           <div className="mt-4 flex gap-4 text-xs">

@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { crearCliente } from "./supabase/server";
-import type { Perfil } from "./tipos";
+import { SELECT_MIEMBROS, type MiembroArea, type Perfil } from "./tipos";
 
 /** Usuario actual con su perfil. Redirige al login si no hay sesión válida. */
 export const obtenerSesion = cache(async (opciones?: { permitirCambioClave?: boolean }) => {
@@ -11,9 +11,12 @@ export const obtenerSesion = cache(async (opciones?: { permitirCambioClave?: boo
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data } = await supabase.from("perfiles").select("*").eq("id", user.id).single();
-  const perfil = data as Perfil | null;
-  if (!perfil || !perfil.activo) redirect("/salir?motivo=inactivo");
+  const [{ data }, { data: areas }] = await Promise.all([
+    supabase.from("perfiles").select("*").eq("id", user.id).single(),
+    supabase.from("miembros_area").select(SELECT_MIEMBROS).eq("perfil_id", user.id),
+  ]);
+  if (!data || !data.activo) redirect("/salir?motivo=inactivo");
+  const perfil = { ...data, areas: (areas ?? []) as unknown as MiembroArea[] } as Perfil;
   if (perfil.debe_cambiar_clave && !opciones?.permitirCambioClave) redirect("/cuenta/contrasena");
 
   return { supabase, user, perfil };

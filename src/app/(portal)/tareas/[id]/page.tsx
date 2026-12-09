@@ -20,16 +20,19 @@ export default async function TareaPage({ params }: { params: Promise<{ id: stri
   const gestiona = puedeGestionar(perfil, tarea);
   const esResponsable = tarea.responsable_id === perfil.id;
 
-  const [{ data: notasData }, { data: areas }, { data: personas }] = await Promise.all([
+  const [{ data: notasData }, { data: areas }, { data: personas }, { data: proyectos }] = await Promise.all([
     supabase.from("notas").select("id, tarea_id, autor_id, texto, creado_en, autor:perfiles(id, nombre, email)").eq("tarea_id", id).order("creado_en"),
-    gestiona ? supabase.from("areas").select("id, nombre").order("nombre") : Promise.resolve({ data: [] }),
+    gestiona ? supabase.from("areas").select("id, nombre, clave").order("nombre") : Promise.resolve({ data: [] }),
     gestiona ? supabase.from("perfiles").select("id, nombre, email").eq("activo", true).order("nombre") : Promise.resolve({ data: [] }),
+    supabase.from("arl_proyectos").select("id, nombre").order("nombre"),
   ]);
+  const proyecto = (proyectos ?? []).find((p) => p.id === tarea.proyecto_id);
   const notas = (notasData ?? []) as unknown as Nota[];
 
   const datos = [
     { k: "Responsable", v: <span className="flex items-center gap-2"><Avatar persona={tarea.responsable} />{nombreDe(tarea.responsable)}</span> },
     { k: "Área", v: tarea.area?.nombre },
+    ...(proyecto ? [{ k: "Proyecto ARL", v: <Link href={`/arl/proyectos/${proyecto.id}`} className="font-medium text-rojo hover:underline">{proyecto.nombre}</Link> }] : []),
     { k: "Inicio", v: fecha(tarea.fecha_inicio) },
     { k: "Entrega", v: <FechaEntrega tarea={tarea} /> },
     { k: "Prioridad", v: <InsigniaPrioridad prioridad={tarea.prioridad} /> },
@@ -78,7 +81,7 @@ export default async function TareaPage({ params }: { params: Promise<{ id: stri
               <details>
                 <summary className="titulo-astra cursor-pointer text-sm tracking-wide">Editar datos de la tarea</summary>
                 <Formulario accion={editarTarea.bind(null, tarea.id)} className="mt-4">
-                  <CamposTarea tarea={tarea} areas={areas ?? []} personas={(personas ?? []) as PersonaResumen[]} perfil={perfil} />
+                  <CamposTarea tarea={tarea} areas={areas ?? []} personas={(personas ?? []) as PersonaResumen[]} perfil={perfil} proyectos={proyectos ?? []} />
                   <div className="mt-5"><Boton>Guardar cambios</Boton></div>
                 </Formulario>
               </details>

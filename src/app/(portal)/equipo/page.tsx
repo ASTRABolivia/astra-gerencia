@@ -1,48 +1,59 @@
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
 import { Avatar, Tarjeta, Titulo, campo, etiqueta } from "@/components/ui";
 import { agregarPersona, cambiarAcceso, cambiarAjustes, editarPersona, restablecerClave } from "@/lib/acciones/equipo";
-import { ROLES, nombreDe, textoRol } from "@/lib/formato";
+import { ROLES_AREA, nombreDe } from "@/lib/formato";
 import { exigirAdmin } from "@/lib/sesion";
-import type { Area, Perfil } from "@/lib/tipos";
+import { MAX_AREAS, SELECT_MIEMBROS, type Area, type Perfil } from "@/lib/tipos";
 
+/** Tipo de cuenta y hasta 2 áreas, cada una con su rol (jefe o miembro). */
 function CamposRol({ persona, areas }: { persona?: Perfil; areas: Pick<Area, "id" | "nombre">[] }) {
   return (
-    <>
-      <div>
-        <label className={etiqueta}>
-          Rol
-          <select name="rol" defaultValue={persona?.rol ?? "miembro"} className={campo}>
-            {ROLES.map((r) => (
-              <option key={r.valor} value={r.valor}>{r.texto}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div>
-        <label className={etiqueta}>
-          Área
-          <select name="area_id" defaultValue={persona?.area_id ?? ""} className={campo}>
-            <option value="">Sin área</option>
-            {areas.map((a) => (
-              <option key={a.id} value={a.id}>{a.nombre}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-    </>
+    <div className="space-y-3 sm:col-span-2">
+      <label className={etiqueta}>
+        Tipo de cuenta
+        <select name="rol" defaultValue={persona?.rol === "admin" ? "admin" : "miembro"} className={campo}>
+          <option value="miembro">Integrante (ve las áreas que se le asignen)</option>
+          <option value="admin">Administrador (ve y gestiona todo)</option>
+        </select>
+      </label>
+      {Array.from({ length: MAX_AREAS }, (_, i) => {
+        const actual = persona?.areas[i];
+        return (
+          <div key={i} className="grid grid-cols-[minmax(0,1fr)_120px] gap-2">
+            <label className={etiqueta}>
+              Área {i + 1}
+              {i > 0 && <span className="font-normal text-gris"> (opcional)</span>}
+              <select name={`area${i + 1}`} defaultValue={actual?.area_id ?? ""} className={campo}>
+                <option value="">{i === 0 ? "Sin área" : "Ninguna"}</option>
+                {areas.map((a) => (
+                  <option key={a.id} value={a.id}>{a.nombre}</option>
+                ))}
+              </select>
+            </label>
+            <label className={etiqueta}>
+              Rol
+              <select name={`rol${i + 1}`} defaultValue={actual?.rol_area ?? "miembro"} className={campo}>
+                {ROLES_AREA.map((r) => (
+                  <option key={r.valor} value={r.valor}>{r.texto}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
 export default async function EquipoPage() {
   const { supabase, perfil: yo } = await exigirAdmin();
   const [{ data: personasData }, { data: areasData }, { data: ajustes }] = await Promise.all([
-    supabase.from("perfiles").select("*").order("activo", { ascending: false }).order("nombre"),
+    supabase.from("perfiles").select(`*, areas:miembros_area(${SELECT_MIEMBROS})`).order("activo", { ascending: false }).order("nombre"),
     supabase.from("areas").select("id, nombre").order("nombre"),
     supabase.from("ajustes").select("miembros_pueden_crear_areas").eq("id", 1).maybeSingle(),
   ]);
-  const personas = (personasData ?? []) as Perfil[];
+  const personas = (personasData ?? []) as unknown as Perfil[];
   const areas = (areasData ?? []) as Pick<Area, "id" | "nombre">[];
-  const nombreArea = (id: string | null) => areas.find((a) => a.id === id)?.nombre ?? "Sin área";
 
   return (
     <>
@@ -61,9 +72,19 @@ export default async function EquipoPage() {
                       </p>
                       <p className="truncate text-xs text-gris">{p.email}</p>
                     </div>
-                    <div className="hidden text-right text-xs sm:block">
-                      <p className="font-medium text-noche">{textoRol(p.rol)}</p>
-                      <p className="text-rojo">{nombreArea(p.area_id)}</p>
+                    <div className="hidden max-w-[45%] text-right text-xs sm:block">
+                      {p.rol === "admin" ? (
+                        <p className="font-medium text-noche">Administrador</p>
+                      ) : p.areas.length === 0 ? (
+                        <p className="text-gris">Sin área</p>
+                      ) : (
+                        p.areas.map((a) => (
+                          <p key={a.area_id} className="truncate">
+                            <span className="font-medium text-noche">{a.rol_area === "jefe" ? "Jefe" : "Miembro"}</span>{" "}
+                            <span className="text-rojo">· {a.area?.nombre}</span>
+                          </p>
+                        ))
+                      )}
                     </div>
                     {!p.activo && <span className="rounded-full bg-[#eef0f5] px-2.5 py-0.5 text-xs font-medium text-gris">Sin acceso</span>}
                     {p.activo && p.debe_cambiar_clave && (
@@ -71,7 +92,7 @@ export default async function EquipoPage() {
                     )}
                   </summary>
                   <div className="mt-4 rounded-2xl bg-fondo p-5">
-                    <Formulario accion={editarPersona.bind(null, p.id)} className="grid gap-3 sm:grid-cols-3 sm:items-end">
+                    <Formulario accion={editarPersona.bind(null, p.id)} className="grid gap-3 sm:grid-cols-3 sm:items-start">
                       <div>
                         <label className={etiqueta}>
                           Nombre
@@ -113,9 +134,11 @@ export default async function EquipoPage() {
             <h2 className="titulo-astra mb-2 text-sm tracking-wide">Agregar persona</h2>
             <p className="mb-4 text-xs text-gris">Se crea con una contraseña temporal que le envías tú.</p>
             <ul className="mb-5 space-y-1.5 rounded-xl bg-fondo p-4 text-xs text-gris">
-              {ROLES.map((r) => (
-                <li key={r.valor}><strong className="text-noche">{r.texto}:</strong> {r.detalle}</li>
+              <li><strong className="text-noche">Administrador:</strong> ve y gestiona todo, agrega personas.</li>
+              {ROLES_AREA.map((r) => (
+                <li key={r.valor}><strong className="text-noche">{r.texto} de área:</strong> {r.detalle.toLowerCase()}.</li>
               ))}
+              <li>Cada persona puede estar en hasta {MAX_AREAS} áreas, con un rol distinto en cada una.</li>
             </ul>
             <Formulario accion={agregarPersona} className="space-y-4">
               <div>

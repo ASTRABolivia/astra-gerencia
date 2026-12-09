@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Barra, ListaTareas, Pastilla, Seccion, Tarjeta, botonPrincipal } from "@/components/ui";
-import { estaVencida, hoy, nombreDe, puedeCrearTareas, sumarDias } from "@/lib/formato";
+import { esAdmin, estaVencida, hoy, nombreDe, puedeCrearTareas, sumarDias } from "@/lib/formato";
 import { obtenerSesion } from "@/lib/sesion";
 import { SELECT_TAREA, type Tarea } from "@/lib/tipos";
 
@@ -20,7 +20,7 @@ export default async function InicioPage() {
   const semana = abiertas.filter((t) => t.fecha_entrega && t.fecha_entrega >= hoyStr && t.fecha_entrega <= enUnaSemana);
   const completadas = mias.filter((t) => t.estado === "completada").length;
 
-  const ve_equipo = perfil.rol !== "miembro";
+  const ve_equipo = puedeCrearTareas(perfil);
   const porArea = new Map<string, { nombre: string; total: number; hechas: number; vencidas: number; avance: number }>();
   if (ve_equipo) {
     for (const t of tareas) {
@@ -73,7 +73,7 @@ export default async function InicioPage() {
 
       {ve_equipo && porArea.size > 0 && (
         <section className="mb-12">
-          <Seccion className="mb-4">{perfil.rol === "admin" ? "Avance por área" : "Avance de tu área"}</Seccion>
+          <Seccion className="mb-4">{esAdmin(perfil) ? "Avance por área" : "Avance de tus tareas por área"}</Seccion>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[...porArea.entries()].map(([id, a]) => (
               <Link key={id} href={`/tareas?area=${id}`}>

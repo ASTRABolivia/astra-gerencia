@@ -21,6 +21,7 @@ function leerTarea(fd: FormData) {
     fecha_inicio: opcional(fd, "fecha_inicio"),
     fecha_entrega: opcional(fd, "fecha_entrega"),
     prioridad: (texto(fd, "prioridad") || "media") as Prioridad,
+    proyecto_id: opcional(fd, "proyecto_id"),
   };
   if (datos.titulo.length < 2) return { error: "Ponle un nombre a la tarea." } as const;
   if (!datos.area_id) return { error: "Elige el área." } as const;
@@ -67,14 +68,17 @@ export async function crearTarea(_: Estado, fd: FormData): Promise<Estado> {
   const { supabase, perfil } = await obtenerSesion();
   const r = leerTarea(fd);
   if ("error" in r) return { error: r.error };
-  if (!puedeGestionar(perfil, r.datos)) return { error: "Solo puedes crear tareas de tu área." };
+  if (!puedeGestionar(perfil, r.datos)) return { error: "Solo puedes crear tareas de las áreas que diriges." };
 
   const { data, error } = await supabase
     .from("tareas")
     .insert({ ...r.datos, creado_por: perfil.id })
     .select("id")
     .single();
-  if (error || !data) return { error: "No se pudo crear la tarea. Revisa los datos." };
+  if (error || !data) {
+    if (error?.message.includes("ARL")) return { error: "Solo las tareas de ARL Investigación se pueden vincular a un proyecto." };
+    return { error: "No se pudo crear la tarea. Revisa los datos." };
+  }
 
   avisarAsignacion(data.id, r.datos.responsable_id, perfil);
   revalidatePath("/", "layout");
@@ -90,6 +94,7 @@ export async function editarTarea(id: string, _: Estado, fd: FormData): Promise<
 
   const { data: guardada, error } = await supabase.from("tareas").update(r.datos).eq("id", id).select("id");
   if (error || !guardada?.length) {
+    if (error?.message.includes("ARL")) return { error: "Solo las tareas de ARL Investigación se pueden vincular a un proyecto." };
     return { error: "No se pudo guardar. Puede que no tengas permiso para mover la tarea a esa área." };
   }
 

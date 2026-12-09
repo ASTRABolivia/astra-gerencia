@@ -1,5 +1,6 @@
+import { AreaYProyecto } from "./area-y-proyecto";
 import { campo, etiqueta } from "./ui";
-import { PRIORIDADES, nombreDe } from "@/lib/formato";
+import { PRIORIDADES, areasQueDirige, nombreDe } from "@/lib/formato";
 import type { Area, Perfil, PersonaResumen, Tarea } from "@/lib/tipos";
 
 export function CamposTarea({
@@ -7,15 +8,25 @@ export function CamposTarea({
   areas,
   personas,
   perfil,
+  proyectos = [],
+  areaInicial,
+  proyectoInicial,
 }: {
   tarea?: Tarea;
-  areas: Pick<Area, "id" | "nombre">[];
+  areas: Pick<Area, "id" | "nombre" | "clave">[];
   personas: PersonaResumen[];
   perfil: Perfil;
+  /** Proyectos de ARL para vincular la tarea (solo si la persona está en ARL). */
+  proyectos?: { id: string; nombre: string }[];
+  areaInicial?: string;
+  proyectoInicial?: string;
 }) {
-  // Un jefe solo puede trabajar con tareas de su propia área.
-  const areasPermitidas = perfil.rol === "admin" ? areas : areas.filter((a) => a.id === perfil.area_id);
-  const areaPorDefecto = tarea?.area_id ?? (perfil.rol === "jefe" ? perfil.area_id ?? "" : "");
+  // Un jefe solo puede trabajar con tareas de las áreas que dirige.
+  const dirige = areasQueDirige(perfil);
+  const areasPermitidas = dirige === null ? areas : areas.filter((a) => dirige.includes(a.id));
+  const sugerida = areaInicial && areasPermitidas.some((a) => a.id === areaInicial) ? areaInicial : undefined;
+  const areaPorDefecto = tarea?.area_id ?? sugerida ?? (areasPermitidas.length === 1 ? areasPermitidas[0].id : "");
+  const areaArlId = areas.find((a) => a.clave === "arl")?.id ?? null;
 
   return (
     <div className="grid gap-5 sm:grid-cols-2">
@@ -27,15 +38,13 @@ export function CamposTarea({
         <label htmlFor="descripcion" className={etiqueta}>Detalle</label>
         <textarea id="descripcion" name="descripcion" rows={4} defaultValue={tarea?.descripcion ?? ""} className={campo} placeholder="Qué hay que hacer, entregables, enlaces…" />
       </div>
-      <div>
-        <label htmlFor="area_id" className={etiqueta}>Área</label>
-        <select id="area_id" name="area_id" required defaultValue={areaPorDefecto} className={campo}>
-          <option value="" disabled>Elige un área</option>
-          {areasPermitidas.map((a) => (
-            <option key={a.id} value={a.id}>{a.nombre}</option>
-          ))}
-        </select>
-      </div>
+      <AreaYProyecto
+        areas={areasPermitidas}
+        areaInicial={areaPorDefecto}
+        proyectos={proyectos}
+        areaArlId={areaArlId}
+        proyectoInicial={tarea?.proyecto_id ?? proyectoInicial ?? ""}
+      />
       <div>
         <label htmlFor="responsable_id" className={etiqueta}>Responsable</label>
         <select id="responsable_id" name="responsable_id" defaultValue={tarea?.responsable_id ?? ""} className={campo}>

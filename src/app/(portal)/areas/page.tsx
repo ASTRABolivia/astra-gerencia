@@ -1,21 +1,21 @@
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
 import { Tarjeta, Titulo, campo, etiqueta } from "@/components/ui";
 import { borrarArea, crearArea, editarArea } from "@/lib/acciones/areas";
-import { nombreDe } from "@/lib/formato";
+import { esAdmin as esAdminDe, nombreDe, puedeCrearTareas } from "@/lib/formato";
 import { obtenerSesion } from "@/lib/sesion";
-import type { Area, Perfil } from "@/lib/tipos";
+import type { Area, PersonaResumen, RolArea } from "@/lib/tipos";
 
 export default async function AreasPage() {
   const { supabase, perfil } = await obtenerSesion();
   const [{ data: areasData }, { data: personasData }, { data: ajustes }] = await Promise.all([
     supabase.from("areas").select("*").order("nombre"),
-    supabase.from("perfiles").select("id, nombre, email, rol, area_id").eq("activo", true),
+    supabase.from("miembros_area").select("area_id, rol_area, persona:perfiles!inner(id, nombre, email, activo)").eq("persona.activo", true),
     supabase.from("ajustes").select("miembros_pueden_crear_areas").eq("id", 1).maybeSingle(),
   ]);
   const areas = (areasData ?? []) as Area[];
-  const personas = (personasData ?? []) as Pick<Perfil, "id" | "nombre" | "email" | "rol" | "area_id">[];
-  const esAdmin = perfil.rol === "admin";
-  const puedeCrear = esAdmin || perfil.rol === "jefe" || !!ajustes?.miembros_pueden_crear_areas;
+  const miembros = (personasData ?? []) as unknown as { area_id: string; rol_area: RolArea; persona: PersonaResumen }[];
+  const esAdmin = esAdminDe(perfil);
+  const puedeCrear = puedeCrearTareas(perfil) || !!ajustes?.miembros_pueden_crear_areas;
 
   return (
     <>
@@ -23,8 +23,8 @@ export default async function AreasPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="grid gap-3 sm:grid-cols-2">
           {areas.map((a) => {
-            const equipo = personas.filter((p) => p.area_id === a.id);
-            const jefes = equipo.filter((p) => p.rol === "jefe");
+            const equipo = miembros.filter((m) => m.area_id === a.id);
+            const jefes = equipo.filter((m) => m.rol_area === "jefe").map((m) => m.persona);
             return (
               <Tarjeta key={a.id}>
                 <p className="titulo-astra text-xl">{a.nombre}</p>

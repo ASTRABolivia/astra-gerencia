@@ -15,6 +15,10 @@
   --color-gris: #5d6178; /* texto secundario */
   --color-linea: #e4e6ee; /* bordes suaves */
   --color-fondo: #f6f7fb; /* fondo de la página */
+
+  /* ARL Investigación (brochure Astra Rocket Lab): mismo azul noche, rojo más vivo. */
+  --color-arl: #c53f2f;
+  --color-arl-oscuro: #a1321f;
 }
 
 /* Compatibilidad con nombres de la V1. */

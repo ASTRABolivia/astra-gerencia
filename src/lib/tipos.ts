@@ -6,8 +6,16 @@ export type Area = {
   id: string;
   nombre: string;
   descripcion: string | null;
+  /** Clave fija de las áreas con vista propia: "arl", "academy", "marketing", "finanzas". */
+  clave: string | null;
   creado_en: string;
 };
+
+export type RolArea = "jefe" | "miembro";
+export type AreaResumen = Pick<Area, "id" | "nombre" | "clave">;
+export type MiembroArea = { area_id: string; rol_area: RolArea; area: AreaResumen | null };
+/** Máximo de áreas por persona. */
+export const MAX_AREAS = 2;
 
 export type Perfil = {
   id: string;
@@ -18,6 +26,8 @@ export type Perfil = {
   activo: boolean;
   debe_cambiar_clave: boolean;
   creado_en: string;
+  /** Áreas a las que pertenece (máximo 2), con su rol en cada una. */
+  areas: MiembroArea[];
 };
 
 export type PersonaResumen = { id: string; nombre: string; email: string };
@@ -34,6 +44,7 @@ export type Tarea = {
   estado: EstadoTarea;
   prioridad: Prioridad;
   avance: number;
+  proyecto_id: string | null;
   creado_en: string;
   actualizado_en: string;
   area: { id: string; nombre: string } | null;
@@ -54,4 +65,6 @@ export type Nota = {
 export type Estado = { error?: string; ok?: string; clave?: string; correo?: string };
 
 export const SELECT_TAREA =
-  "id, titulo, descripcion, area_id, responsable_id, creado_por, fecha_inicio, fecha_entrega, estado, prioridad, avance, creado_en, actualizado_en, area:areas(id, nombre), responsable:perfiles!tareas_responsable_id_fkey(id, nombre, email), creador:perfiles!tareas_creado_por_fkey(id, nombre, email)";
+  "id, titulo, descripcion, area_id, responsable_id, creado_por, proyecto_id, fecha_inicio, fecha_entrega, estado, prioridad, avance, creado_en, actualizado_en, area:areas(id, nombre), responsable:perfiles!tareas_responsable_id_fkey(id, nombre, email), creador:perfiles!tareas_creado_por_fkey(id, nombre, email)";
+
+export const SELECT_MIEMBROS = "area_id, rol_area, area:areas(id, nombre, clave)";

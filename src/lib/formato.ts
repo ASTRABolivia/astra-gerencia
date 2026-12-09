@@ -1,4 +1,4 @@
-import type { EstadoTarea, Perfil, Prioridad, Rol, Tarea } from "./tipos";
+import type { EstadoTarea, MiembroArea, Perfil, Prioridad, Rol, RolArea, Tarea } from "./tipos";
 
 export const ZONA = "America/La_Paz";
 
@@ -22,9 +22,21 @@ export const ROLES: { valor: Rol; texto: string; detalle: string }[] = [
   { valor: "miembro", texto: "Miembro", detalle: "Actualiza sus tareas y deja notas" },
 ];
 
+export const ROLES_AREA: { valor: RolArea; texto: string; detalle: string }[] = [
+  { valor: "jefe", texto: "Jefe", detalle: "Crea y asigna tareas del área y gestiona sus herramientas" },
+  { valor: "miembro", texto: "Miembro", detalle: "Ve las herramientas del área, actualiza sus tareas y deja notas" },
+];
+
 export const textoEstado = (e: EstadoTarea) => ESTADOS.find((x) => x.valor === e)!;
 export const textoPrioridad = (p: Prioridad) => PRIORIDADES.find((x) => x.valor === p)!;
 export const textoRol = (r: Rol) => ROLES.find((x) => x.valor === r)!.texto;
+
+/** "Jefe · ARL Investigación · Miembro · Marketing", o "Administrador". */
+export function textoRoles(p: Pick<Perfil, "rol"> & { areas: MiembroArea[] }): string {
+  if (p.rol === "admin") return "Administrador";
+  if (!p.areas.length) return "Sin área";
+  return p.areas.map((a) => `${a.rol_area === "jefe" ? "Jefe" : "Miembro"} · ${a.area?.nombre ?? "—"}`).join(" · ");
+}
 
 /** Fecha de hoy en Bolivia, formato AAAA-MM-DD. */
 export function hoy(): string {
@@ -71,11 +83,32 @@ export function iniciales(p: { nombre: string; email: string } | null | undefine
   return ((partes[0]?.[0] ?? "") + (partes[1]?.[0] ?? "")).toUpperCase() || "?";
 }
 
+/** Ruta de la vista de un área: las que tienen herramientas propias van a su sección. */
+export const rutaArea = (a: { id: string; clave: string | null }) => (a.clave === "arl" ? "/arl" : `/area/${a.id}`);
+
+export const esAdmin = (perfil: Pick<Perfil, "rol">) => perfil.rol === "admin";
+
+/** ¿Es jefe de esa área? (el admin, de todas) */
+export function esJefeDe(perfil: Perfil, areaId: string | null | undefined): boolean {
+  return esAdmin(perfil) || perfil.areas.some((a) => a.area_id === areaId && a.rol_area === "jefe");
+}
+
+/** ¿Pertenece a esa área? (el admin, a todas) */
+export function estaEnArea(perfil: Perfil, areaId: string | null | undefined): boolean {
+  return esAdmin(perfil) || perfil.areas.some((a) => a.area_id === areaId);
+}
+
+/** Ids de las áreas que dirige (para el admin, null = todas). */
+export function areasQueDirige(perfil: Perfil): string[] | null {
+  if (esAdmin(perfil)) return null;
+  return perfil.areas.filter((a) => a.rol_area === "jefe").map((a) => a.area_id);
+}
+
 /** ¿Puede esta persona editar todos los datos de la tarea? */
 export function puedeGestionar(perfil: Perfil, tarea: Pick<Tarea, "area_id">): boolean {
-  return perfil.rol === "admin" || (perfil.rol === "jefe" && perfil.area_id === tarea.area_id);
+  return esJefeDe(perfil, tarea.area_id);
 }
 
 export function puedeCrearTareas(perfil: Perfil): boolean {
-  return perfil.rol === "admin" || (perfil.rol === "jefe" && !!perfil.area_id);
+  return esAdmin(perfil) || perfil.areas.some((a) => a.rol_area === "jefe");
 }
