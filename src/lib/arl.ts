@@ -78,6 +78,13 @@ export const CATEGORIAS = [
 ] as const;
 export type Categoria = (typeof CATEGORIAS)[number]["valor"];
 
+/** Si la compra del material tiene factura (para rendir cuentas). */
+export const FACTURAS = [
+  { valor: "con", texto: "Con factura", clase: "bg-emerald-50 text-emerald-800" },
+  { valor: "sin", texto: "Sin factura", clase: "bg-[#eef0f5] text-gris" },
+] as const;
+export type Factura = (typeof FACTURAS)[number]["valor"];
+
 /** Busca la etiqueta de un valor en una lista de opciones. */
 export function opcion<T extends { valor: string }>(lista: readonly T[], valor: string): T {
   return lista.find((o) => o.valor === valor) ?? lista[0];
@@ -135,6 +142,7 @@ export type Material = {
   cantidad: number;
   unidad: string;
   minimo: number;
+  factura: Factura;
   ubicacion: string | null;
   notas: string | null;
   actualizado_en: string;

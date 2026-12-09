@@ -6,6 +6,7 @@ import {
   CATEGORIAS,
   ESTADOS_COMPONENTE,
   ESTADOS_PROYECTO,
+  FACTURAS,
   FASES,
   LINEAS,
   RESULTADOS,
@@ -195,11 +196,13 @@ function leerMaterial(fd: FormData) {
     cantidad: numero(fd, "cantidad") ?? 0,
     unidad: texto(fd, "unidad") || "unidades",
     minimo: numero(fd, "minimo") ?? 0,
+    factura: texto(fd, "factura"),
     ubicacion: opcional(fd, "ubicacion"),
     notas: opcional(fd, "notas"),
   };
   if (datos.nombre.length < 2) return { error: "Escribe el nombre del material." } as const;
   if (!valido(CATEGORIAS, datos.categoria)) return { error: "Elige la categoría." } as const;
+  if (!valido(FACTURAS, datos.factura)) return { error: "Indica si el material tiene factura o no." } as const;
   if (Number.isNaN(datos.cantidad) || datos.cantidad < 0) return { error: "La cantidad debe ser un número (0 o más)." } as const;
   if (Number.isNaN(datos.minimo) || datos.minimo < 0) return { error: "El mínimo debe ser un número (0 o más)." } as const;
   datos.unidad = datos.unidad.slice(0, 30);

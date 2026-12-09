@@ -2,7 +2,7 @@ import { Cifra, SeccionArl } from "@/components/arl/ui";
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
 import { Tarjeta, campo, etiqueta } from "@/components/ui";
 import { agregarMaterial, ajustarCantidad, borrarMaterial, editarMaterial } from "@/lib/acciones/arl";
-import { CATEGORIAS, obtenerArl, stockBajo, type Material } from "@/lib/arl";
+import { CATEGORIAS, FACTURAS, obtenerArl, opcion, stockBajo, type Material } from "@/lib/arl";
 
 const num = (n: number) => Number(n).toLocaleString("es-BO", { maximumFractionDigits: 2 });
 
@@ -33,6 +33,19 @@ function CamposMaterial({ m }: { m?: Material }) {
         Avisar si baja de
         <input name="minimo" type="number" min={0} step="any" inputMode="decimal" defaultValue={m ? Number(m.minimo) : 0} className={campo} />
       </label>
+      <fieldset className="sm:col-span-2">
+        <legend className={etiqueta}>Factura</legend>
+        <div className="mt-1.5 grid grid-cols-2 gap-2">
+          {FACTURAS.map((f) => (
+            <label key={f.valor} className="cursor-pointer">
+              <input type="radio" name="factura" value={f.valor} required defaultChecked={m?.factura === f.valor} className="peer sr-only" />
+              <span className="block rounded-xl bg-white px-2 py-2 text-center text-sm font-semibold text-gris ring-1 ring-linea transition peer-checked:bg-noche peer-checked:text-white peer-checked:ring-noche peer-focus-visible:ring-2 peer-focus-visible:ring-arl">
+                {f.texto}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <label className={`${etiqueta} sm:col-span-2`}>
         Ubicación
         <input name="ubicacion" maxLength={120} defaultValue={m?.ubicacion ?? ""} className={campo} placeholder="Ej.: Taller, estante 2" />
@@ -104,7 +117,10 @@ export default async function InventarioPage() {
                               {m.nombre}
                               {bajo && <span className="ml-2 rounded-full bg-[#f7e3e1] px-2 py-0.5 text-[11px] font-bold text-[#8a2a24]">Reponer</span>}
                             </p>
-                            <p className="mt-0.5 text-xs text-gris">
+                            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gris">
+                              <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${opcion(FACTURAS, m.factura).clase}`}>
+                                {opcion(FACTURAS, m.factura).texto}
+                              </span>
                               {m.ubicacion || "Sin ubicación"}
                               {Number(m.minimo) > 0 && ` · aviso bajo ${num(m.minimo)}`}
                             </p>

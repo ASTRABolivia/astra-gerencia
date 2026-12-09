@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { SubnavArl } from "@/components/arl/subnav";
 import { obtenerArl } from "@/lib/arl";
+import logoArl from "../../../../public/arl-logo.png";
 
 /** Pestaña ARL Investigación: identidad visual del brochure de Astra Rocket Lab. */
 export default async function ArlLayout({ children }: { children: React.ReactNode }) {
@@ -14,7 +15,7 @@ export default async function ArlLayout({ children }: { children: React.ReactNod
           className="pointer-events-none absolute -top-24 -right-28 size-72 rounded-full border-[10px] border-arl sm:-right-16"
         />
         <div className="relative flex flex-wrap items-center gap-5">
-          <Image src="/arl-logo.png" alt="Astra Rocket Lab" width={84} height={75} priority className="h-auto w-16 sm:w-[84px]" />
+          <Image src={logoArl} alt="Logo de Astra Rocket Lab" priority sizes="128px" className="h-auto w-20 shrink-0 sm:w-28" />
           <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-arl">Astra Rocket Lab</p>
             <h1 className="titulo-astra mt-1 text-3xl !text-white sm:text-4xl">ARL Investigación</h1>
