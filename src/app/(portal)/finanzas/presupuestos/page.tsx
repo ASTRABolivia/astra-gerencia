@@ -93,7 +93,7 @@ export default async function PresupuestosPage({ searchParams }: { searchParams:
         })}
       </div>
       <p className="mt-6 text-sm text-gris">
-        Lo gastado se calcula con los gastos registrados en <Link href="/finanzas/movimientos" className="font-semibold text-rojo hover:underline">Ingresos y gastos</Link> con esa área. Cada área ve su propio presupuesto en su pestaña; los gastos del OAS van aparte.
+        Lo gastado se calcula con los gastos registrados en <Link href="/finanzas/movimientos" className="font-semibold text-rojo hover:underline">Ingresos y gastos</Link> con esa área. El jefe de cada área ve su presupuesto en la pestaña del área (los miembros no lo ven); los gastos del OAS van aparte.
         {!jefe && " Solo el jefe de Finanzas fija los presupuestos."}
       </p>
     </>

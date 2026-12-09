@@ -51,7 +51,7 @@ export default async function AreaPage({ params }: { params: Promise<{ id: strin
           <ListaTareas tareas={abiertas} vacio="No hay tareas abiertas en esta área." />
         </div>
         <div className="space-y-6">
-          <PresupuestoArea supabase={supabase} areaId={area.id} />
+          {jefe && <PresupuestoArea supabase={supabase} areaId={area.id} />}
           <Tarjeta>
             <Seccion className="mb-4">Equipo</Seccion>
             {equipo.length === 0 && <p className="text-sm text-gris">Aún no hay personas en esta área.</p>}

@@ -3,7 +3,7 @@ import { bs } from "@/lib/finanzas";
 import { hoy } from "@/lib/formato";
 import type { crearCliente } from "@/lib/supabase/server";
 
-/** Tarjeta con el presupuesto del año del área y lo gastado (solo si Finanzas lo fijó). */
+/** Tarjeta con el presupuesto del año del área y lo gastado (solo si Finanzas lo fijó). Solo para jefes del área y admin. */
 export async function PresupuestoArea({
   supabase,
   areaId,

@@ -40,7 +40,7 @@ export default async function ArlProyectosPage({ searchParams }: { searchParams:
         <Cifra valor={pruebasMes ?? 0} texto="Pruebas este mes" />
         <Cifra valor={porReponer} texto="Materiales por reponer" alerta={porReponer > 0} />
       </div>
-      <PresupuestoArea supabase={supabase} areaId={arl.id} className="-mt-4 mb-8 max-w-md" />
+      {jefe && <PresupuestoArea supabase={supabase} areaId={arl.id} className="-mt-4 mb-8 max-w-md" />}
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
