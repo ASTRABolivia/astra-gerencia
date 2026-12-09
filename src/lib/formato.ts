@@ -84,7 +84,8 @@ export function iniciales(p: { nombre: string; email: string } | null | undefine
 }
 
 /** Ruta de la vista de un área: las que tienen herramientas propias van a su sección. */
-export const rutaArea = (a: { id: string; clave: string | null }) => (a.clave === "arl" ? "/arl" : `/area/${a.id}`);
+export const rutaArea = (a: { id: string; clave: string | null }) =>
+  a.clave === "arl" ? "/arl" : a.clave === "finanzas" ? "/finanzas" : `/area/${a.id}`;
 
 export const esAdmin = (perfil: Pick<Perfil, "rol">) => perfil.rol === "admin";
 

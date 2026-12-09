@@ -1,0 +1,132 @@
+import { TarjetaSolicitud } from "@/components/finanzas/tarjeta-solicitud";
+import { Cifra, SeccionFin } from "@/components/finanzas/ui";
+import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
+import { campo, etiqueta } from "@/components/ui";
+import { cancelarSolicitud, pagarSolicitud, reabrirSolicitud, revisarSolicitud } from "@/lib/acciones/finanzas";
+import { CATEGORIAS_GASTO, FACTURAS, METODOS, SELECT_SOLICITUD, bs, obtenerFinanzas, suma, type Solicitud } from "@/lib/finanzas";
+import { hoy } from "@/lib/formato";
+
+/** Finanzas · Solicitudes de fondos de todo el equipo. */
+export default async function SolicitudesFinanzasPage() {
+  const { supabase, jefe } = await obtenerFinanzas();
+  const dia = hoy();
+  const [{ data: abiertas }, { data: historial }] = await Promise.all([
+    supabase.from("fin_solicitudes").select(SELECT_SOLICITUD).in("estado", ["pendiente", "aprobada"]).order("creado_en"),
+    supabase.from("fin_solicitudes").select(SELECT_SOLICITUD).in("estado", ["rechazada", "pagada"]).order("creado_en", { ascending: false }).limit(30),
+  ]);
+  const lista = (abiertas ?? []) as unknown as Solicitud[];
+  const porRevisar = lista.filter((s) => s.estado === "pendiente");
+  const porPagar = lista.filter((s) => s.estado === "aprobada");
+  const cerradas = (historial ?? []) as unknown as Solicitud[];
+
+  return (
+    <>
+      <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <Cifra tono={porRevisar.length ? "alerta" : "normal"} valor={porRevisar.length} texto="Por revisar" detalle={bs(suma(porRevisar))} />
+        <Cifra valor={porPagar.length} texto="Aprobadas por pagar" detalle={bs(suma(porPagar))} />
+        <Cifra valor={bs(suma(cerradas.filter((s) => s.estado === "pagada")))} texto="Pagado (últimas 30)" />
+      </div>
+
+      <section className="mb-10">
+        <SeccionFin>Por revisar</SeccionFin>
+        {porRevisar.length === 0 && <p className="text-sm text-gris">No hay solicitudes por revisar.</p>}
+        {!jefe && porRevisar.length > 0 && <p className="mb-3 text-sm text-gris">Las aprueba o rechaza el jefe de Finanzas.</p>}
+        <ul className="grid gap-4 xl:grid-cols-2">
+          {porRevisar.map((s) => (
+            <TarjetaSolicitud key={s.id} s={s}>
+              {jefe && (
+                <Formulario accion={revisarSolicitud.bind(null, s.id)} className="mt-4 border-t border-linea pt-4">
+                  <label className={etiqueta}>
+                    Comentario <span className="font-normal text-gris">(obligatorio si se rechaza)</span>
+                    <input name="comentario" maxLength={300} className={campo} placeholder="Ej.: Aprobado, compra con factura" />
+                  </label>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button name="decision" value="aprobada" className="rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">
+                      Aprobar
+                    </button>
+                    <button name="decision" value="rechazada" className="rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-rojo ring-1 ring-[#ecc7c3] hover:bg-[#f7e3e1]">
+                      Rechazar
+                    </button>
+                  </div>
+                </Formulario>
+              )}
+            </TarjetaSolicitud>
+          ))}
+        </ul>
+      </section>
+
+      <section className="mb-10">
+        <SeccionFin>Aprobadas, por pagar</SeccionFin>
+        {porPagar.length === 0 && <p className="text-sm text-gris">No hay solicitudes aprobadas pendientes de pago.</p>}
+        <ul className="grid gap-4 xl:grid-cols-2">
+          {porPagar.map((s) => (
+            <TarjetaSolicitud key={s.id} s={s}>
+              <details className="mt-4 border-t border-linea pt-3">
+                <summary className="cursor-pointer text-sm font-semibold text-noche">Marcar como pagada</summary>
+                <Formulario accion={pagarSolicitud.bind(null, s.id)} className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <label className={etiqueta}>
+                    Fecha del pago
+                    <input name="fecha" type="date" required defaultValue={dia} className={campo} />
+                  </label>
+                  <label className={etiqueta}>
+                    Categoría del gasto
+                    <select name="categoria" defaultValue="materiales" className={campo}>
+                      {CATEGORIAS_GASTO.map((c) => <option key={c.valor} value={c.valor}>{c.texto}</option>)}
+                    </select>
+                  </label>
+                  <label className={etiqueta}>
+                    Método
+                    <select name="metodo" defaultValue="transferencia" className={campo}>
+                      {METODOS.map((m) => <option key={m.valor} value={m.valor}>{m.texto}</option>)}
+                    </select>
+                  </label>
+                  <label className={etiqueta}>
+                    Factura
+                    <select name="factura" defaultValue={s.factura} className={campo}>
+                      {FACTURAS.map((f) => <option key={f.valor} value={f.valor}>{f.texto}</option>)}
+                    </select>
+                  </label>
+                  <label className={`${etiqueta} sm:col-span-2`}>
+                    N.º de factura (si tiene)
+                    <input name="nro_factura" maxLength={40} className={campo} />
+                  </label>
+                  <div className="sm:col-span-2">
+                    <Boton>Pagar {bs(s.monto)} y registrar el gasto</Boton>
+                  </div>
+                </Formulario>
+              </details>
+              {jefe && (
+                <div className="mt-3">
+                  <BotonConfirmar accion={reabrirSolicitud.bind(null, s.id)} pregunta="¿Volver a dejarla por revisar?" variante="secundario">
+                    Volver a revisar
+                  </BotonConfirmar>
+                </div>
+              )}
+            </TarjetaSolicitud>
+          ))}
+        </ul>
+      </section>
+
+      <section>
+        <SeccionFin>Historial</SeccionFin>
+        {cerradas.length === 0 && <p className="text-sm text-gris">Aún no hay solicitudes pagadas ni rechazadas.</p>}
+        <ul className="grid gap-4 xl:grid-cols-2">
+          {cerradas.map((s) => (
+            <TarjetaSolicitud key={s.id} s={s}>
+              {jefe && s.estado === "rechazada" && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <BotonConfirmar accion={reabrirSolicitud.bind(null, s.id)} pregunta="¿Volver a dejarla por revisar?" variante="secundario">
+                    Volver a revisar
+                  </BotonConfirmar>
+                  <BotonConfirmar accion={cancelarSolicitud.bind(null, s.id)} pregunta={`¿Borrar la solicitud "${s.concepto}"?`}>
+                    Borrar
+                  </BotonConfirmar>
+                </div>
+              )}
+            </TarjetaSolicitud>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}

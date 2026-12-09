@@ -18,13 +18,14 @@ export default async function PortalLayout({ children }: { children: React.React
   }
   // ARL primero: es la primera área con herramientas propias.
   areas.sort((a, b) => Number(b.clave === "arl") - Number(a.clave === "arl") || a.nombre.localeCompare(b.nombre));
-  const vistas: Vista[] = areas.map((a) => ({ href: rutaArea(a), texto: a.clave === "arl" ? "ARL Investigación" : a.nombre, arl: a.clave === "arl" }));
+  const vistas: Vista[] = areas.map((a) => ({ href: rutaArea(a), texto: a.clave === "arl" ? "ARL Investigación" : a.clave === "finanzas" ? "Finanzas" : a.nombre, arl: a.clave === "arl" }));
 
   const enlaces = [
     { href: "/", texto: "Inicio" },
     { href: "/tareas", texto: "Tareas" },
     ...(puedeCrearTareas(perfil) ? [{ href: "/tareas/nueva", texto: "Nueva tarea" }] : []),
     { href: "/areas", texto: "Áreas" },
+    { href: "/solicitudes", texto: "Solicitar fondos" },
     ...(esAdmin(perfil) ? [{ href: "/equipo", texto: "Equipo" }] : []),
   ];
 

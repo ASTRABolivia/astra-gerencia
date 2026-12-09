@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Cifra, Etiqueta, botonArl } from "@/components/arl/ui";
+import { PresupuestoArea } from "@/components/finanzas/presupuesto-area";
 import { Avatar } from "@/components/ui";
 import { ESTADOS_PROYECTO, FASES, LINEAS, SELECT_PROYECTO, obtenerArl, opcion, stockBajo, type Proyecto } from "@/lib/arl";
 import { hoy, nombreDe } from "@/lib/formato";
@@ -7,7 +8,7 @@ import { hoy, nombreDe } from "@/lib/formato";
 /** ARL · Proyectos: tablero por las 5 etapas del enfoque de desarrollo. */
 export default async function ArlProyectosPage({ searchParams }: { searchParams: Promise<{ linea?: string }> }) {
   const { linea } = await searchParams;
-  const { supabase, jefe } = await obtenerArl();
+  const { supabase, arl, jefe } = await obtenerArl();
   const inicioMes = hoy().slice(0, 8) + "01";
 
   let consulta = supabase.from("arl_proyectos").select(SELECT_PROYECTO).order("actualizado_en", { ascending: false });
@@ -39,6 +40,7 @@ export default async function ArlProyectosPage({ searchParams }: { searchParams:
         <Cifra valor={pruebasMes ?? 0} texto="Pruebas este mes" />
         <Cifra valor={porReponer} texto="Materiales por reponer" alerta={porReponer > 0} />
       </div>
+      <PresupuestoArea supabase={supabase} areaId={arl.id} className="-mt-4 mb-8 max-w-md" />
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">

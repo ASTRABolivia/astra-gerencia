@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { PresupuestoArea } from "@/components/finanzas/presupuesto-area";
 import { Avatar, ListaTareas, Pastilla, Seccion, Tarjeta, Titulo, botonPrincipal } from "@/components/ui";
 import { esJefeDe, estaEnArea, nombreDe } from "@/lib/formato";
 import { obtenerSesion } from "@/lib/sesion";
@@ -15,6 +16,7 @@ export default async function AreaPage({ params }: { params: Promise<{ id: strin
   const area = areaData as Area | null;
   if (!area) notFound();
   if (area.clave === "arl") redirect("/arl");
+  if (area.clave === "finanzas") redirect("/finanzas");
   if (!estaEnArea(perfil, area.id)) redirect("/");
 
   const [{ data: tareasData }, { data: equipoData }] = await Promise.all([
@@ -49,6 +51,7 @@ export default async function AreaPage({ params }: { params: Promise<{ id: strin
           <ListaTareas tareas={abiertas} vacio="No hay tareas abiertas en esta área." />
         </div>
         <div className="space-y-6">
+          <PresupuestoArea supabase={supabase} areaId={area.id} />
           <Tarjeta>
             <Seccion className="mb-4">Equipo</Seccion>
             {equipo.length === 0 && <p className="text-sm text-gris">Aún no hay personas en esta área.</p>}
