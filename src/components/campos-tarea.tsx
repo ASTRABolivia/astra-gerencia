@@ -10,8 +10,11 @@ export function CamposTarea({
   personas,
   perfil,
   proyectos = [],
+  iniciativas = [],
   areaInicial,
   proyectoInicial,
+  faseInicial,
+  iniciativaInicial,
 }: {
   tarea?: Tarea;
   areas: Pick<Area, "id" | "nombre" | "clave">[];
@@ -20,8 +23,12 @@ export function CamposTarea({
   perfil: Perfil;
   /** Proyectos de ARL para vincular la tarea (solo si la persona está en ARL). */
   proyectos?: { id: string; nombre: string }[];
+  /** Campañas, talleres y cursos activos de las áreas (para vincular la tarea). */
+  iniciativas?: { id: string; nombre: string; tipo: string; area_id: string }[];
   areaInicial?: string;
   proyectoInicial?: string;
+  faseInicial?: string;
+  iniciativaInicial?: string;
 }) {
   // Un jefe solo puede trabajar con tareas de las áreas que dirige.
   const dirige = areasQueDirige(perfil);
@@ -46,6 +53,9 @@ export function CamposTarea({
         proyectos={proyectos}
         areaArlId={areaArlId}
         proyectoInicial={tarea?.proyecto_id ?? proyectoInicial ?? ""}
+        faseInicial={tarea?.fase ?? faseInicial ?? ""}
+        iniciativas={iniciativas}
+        iniciativaInicial={tarea?.iniciativa_id ?? iniciativaInicial ?? ""}
         personas={personas}
         responsableInicial={tarea?.responsable_id ?? ""}
         participantesIniciales={(tarea?.participantes ?? []) as Participante[]}

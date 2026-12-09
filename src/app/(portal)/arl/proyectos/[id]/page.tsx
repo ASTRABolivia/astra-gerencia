@@ -115,6 +115,47 @@ export default async function ProyectoPage({ params }: { params: Promise<{ id: s
         </p>
       </Tarjeta>
 
+      {/* Tareas del proyecto, organizadas por las 5 etapas */}
+      <section className="mb-6">
+        <SeccionArl accion={<span className="text-xs font-semibold text-gris">{tareas.filter((t) => t.estado !== "completada").length} activas de {tareas.length}</span>}>
+          Tareas por etapa
+        </SeccionArl>
+        <div className="space-y-3">
+          {[...FASES.map((f, i) => ({ valor: f.valor as string | null, titulo: `${i + 1}. ${f.texto}`, detalle: f.detalle, actual: i === faseActual })),
+            ...(tareas.some((t) => !t.fase) ? [{ valor: null, titulo: "Sin etapa", detalle: "Tareas del proyecto que aún no tienen etapa", actual: false }] : [])].map((e) => {
+            const lista = tareas.filter((t) => (t.fase ?? null) === e.valor);
+            const activas = lista.filter((t) => t.estado !== "completada").length;
+            return (
+              <details key={e.titulo} open={e.actual || activas > 0} className="group overflow-hidden rounded-2xl bg-white ring-1 ring-linea open:ring-noche/20">
+                <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-3.5 hover:bg-fondo">
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span aria-hidden className="text-xs text-gris transition group-open:rotate-90">▶</span>
+                    <span className="titulo-astra text-sm">{e.titulo}</span>
+                    {e.actual && <span className="rounded-full bg-arl px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Etapa actual</span>}
+                    <span className="hidden truncate text-xs text-gris sm:inline">{e.detalle}</span>
+                  </span>
+                  <span className="flex items-center gap-3">
+                    <span className="text-xs font-semibold text-noche">{lista.length} tarea{lista.length === 1 ? "" : "s"}</span>
+                    {jefe && e.valor && (
+                      <Link href={`/tareas/nueva?area=${arl.id}&proyecto=${p.id}&fase=${e.valor}`} className={`${botonArl} !px-3.5 !py-1.5 text-xs`}>
+                        + Tarea
+                      </Link>
+                    )}
+                  </span>
+                </summary>
+                <div className="border-t border-linea p-3">
+                  <ListaTareas
+                    tareas={lista}
+                    contexto={false}
+                    vacio={jefe ? "Aún no hay tareas en esta etapa. Usa “+ Tarea” para asignar una." : "No tienes tareas en esta etapa."}
+                  />
+                </div>
+              </details>
+            );
+          })}
+        </div>
+      </section>
+
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">
           {/* Componentes */}
@@ -195,24 +236,6 @@ export default async function ProyectoPage({ params }: { params: Promise<{ id: s
             </Formulario>
           </Tarjeta>
 
-          {/* Tareas vinculadas */}
-          <div>
-            <SeccionArl
-              accion={
-                jefe && (
-                  <Link href={`/tareas/nueva?area=${arl.id}&proyecto=${p.id}`} className={`${botonArl} !px-4 !py-2 text-xs`}>
-                    + Tarea para este proyecto
-                  </Link>
-                )
-              }
-            >
-              Tareas del proyecto
-            </SeccionArl>
-            <ListaTareas
-              tareas={tareas}
-              vacio={jefe ? "Aún no hay tareas vinculadas a este proyecto." : "No tienes tareas en este proyecto."}
-            />
-          </div>
         </div>
 
         <div className="space-y-6">

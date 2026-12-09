@@ -7,6 +7,7 @@ import { obtenerSesion } from "../sesion";
 import { avisarTareaAsignada } from "../correo";
 import { crearClienteAdmin } from "../supabase/server";
 import { ESTADOS, PRIORIDADES, nombreDe, puedeGestionar } from "../formato";
+import { FASES } from "../contexto-tarea";
 import { reemplazarParticipantes } from "../guardar-participantes";
 import { etiquetaGrado, leerParticipantes } from "../participantes";
 import type { Estado, EstadoTarea, Perfil, Prioridad } from "../tipos";
@@ -24,7 +25,11 @@ function leerTarea(fd: FormData) {
     fecha_entrega: opcional(fd, "fecha_entrega"),
     prioridad: (texto(fd, "prioridad") || "media") as Prioridad,
     proyecto_id: opcional(fd, "proyecto_id"),
+    fase: opcional(fd, "fase"),
+    iniciativa_id: opcional(fd, "iniciativa_id"),
   };
+  if (!datos.proyecto_id) datos.fase = null;
+  if (datos.fase && !FASES.some((f) => f.valor === datos.fase)) return { error: "Etapa no válida." } as const;
   if (datos.titulo.length < 2) return { error: "Ponle un nombre a la tarea." } as const;
   if (!datos.area_id) return { error: "Elige el área." } as const;
   if (!PRIORIDADES.some((p) => p.valor === datos.prioridad)) return { error: "Prioridad no válida." } as const;
@@ -82,6 +87,7 @@ export async function crearTarea(_: Estado, fd: FormData): Promise<Estado> {
     .single();
   if (error || !data) {
     if (error?.message.includes("ARL")) return { error: "Solo las tareas de ARL Investigación se pueden vincular a un proyecto." };
+    if (error?.message.includes("campaña")) return { error: "La campaña, taller o curso debe ser del área de la tarea." };
     return { error: "No se pudo crear la tarea. Revisa los datos." };
   }
 
@@ -104,6 +110,7 @@ export async function editarTarea(id: string, _: Estado, fd: FormData): Promise<
   const { data: guardada, error } = await supabase.from("tareas").update(r.datos).eq("id", id).select("id");
   if (error || !guardada?.length) {
     if (error?.message.includes("ARL")) return { error: "Solo las tareas de ARL Investigación se pueden vincular a un proyecto." };
+    if (error?.message.includes("campaña")) return { error: "La campaña, taller o curso debe ser del área de la tarea." };
     return { error: "No se pudo guardar. Puede que no tengas permiso para mover la tarea a esa área." };
   }
 

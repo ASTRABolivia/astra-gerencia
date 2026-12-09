@@ -45,9 +45,15 @@ export type Tarea = {
   prioridad: Prioridad;
   avance: number;
   proyecto_id: string | null;
+  /** Etapa dentro del proyecto de ARL. */
+  fase: string | null;
+  /** Campaña (Marketing), taller o curso (Academy). */
+  iniciativa_id: string | null;
   creado_en: string;
   actualizado_en: string;
   area: { id: string; nombre: string } | null;
+  proyecto?: { id: string; nombre: string } | null;
+  iniciativa?: { id: string; nombre: string; tipo: string } | null;
   responsable: PersonaResumen | null;
   creador: PersonaResumen | null;
   /** Responsable 2, 3… y Apoyo 1, 2… (el principal es responsable). */
@@ -67,6 +73,6 @@ export type Nota = {
 export type Estado = { error?: string; ok?: string; clave?: string; correo?: string };
 
 export const SELECT_TAREA =
-  "id, titulo, descripcion, area_id, responsable_id, creado_por, proyecto_id, fecha_inicio, fecha_entrega, estado, prioridad, avance, creado_en, actualizado_en, area:areas(id, nombre), responsable:perfiles!tareas_responsable_id_fkey(id, nombre, email), creador:perfiles!tareas_creado_por_fkey(id, nombre, email), participantes:tarea_participantes(perfil_id, grado, nivel, persona:perfiles(id, nombre, email))";
+  "id, titulo, descripcion, area_id, responsable_id, creado_por, proyecto_id, fase, iniciativa_id, fecha_inicio, fecha_entrega, estado, prioridad, avance, creado_en, actualizado_en, area:areas(id, nombre), proyecto:arl_proyectos(id, nombre), iniciativa:iniciativas(id, nombre, tipo), responsable:perfiles!tareas_responsable_id_fkey(id, nombre, email), creador:perfiles!tareas_creado_por_fkey(id, nombre, email), participantes:tarea_participantes(perfil_id, grado, nivel, persona:perfiles(id, nombre, email))";
 
 export const SELECT_MIEMBROS = "area_id, rol_area, area:areas(id, nombre, clave)";

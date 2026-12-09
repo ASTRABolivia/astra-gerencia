@@ -12,14 +12,8 @@ import type { Area, PersonaResumen } from "./tipos";
 
 type Opcion<T extends string> = { valor: T; texto: string; clase?: string; detalle?: string };
 
-export const FASES = [
-  { valor: "investigar", texto: "Investigar", detalle: "Identificar necesidades, estudiar tecnologías y explorar posibilidades" },
-  { valor: "disenar", texto: "Diseñar", detalle: "Desarrollar propuestas y soluciones tecnológicas" },
-  { valor: "construir", texto: "Construir", detalle: "Materializar los diseños desarrollando los componentes" },
-  { valor: "experimentar", texto: "Experimentar", detalle: "Realizar pruebas y evaluar su funcionamiento" },
-  { valor: "innovar", texto: "Innovar", detalle: "Identificar mejoras y seguir evolucionando" },
-] as const satisfies readonly Opcion<string>[];
-export type Fase = (typeof FASES)[number]["valor"];
+import type { Fase } from "./contexto-tarea";
+export { FASES, type Fase } from "./contexto-tarea";
 
 export const LINEAS = [
   { valor: "experimental", texto: "Cohetería experimental", corto: "Experimental" },

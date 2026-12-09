@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { estaVencida, fecha, iniciales, nombreDe, textoEstado, textoPrioridad } from "@/lib/formato";
+import { textoFase, textoTipoIniciativa } from "@/lib/contexto-tarea";
 import type { EstadoTarea, Prioridad, Tarea } from "@/lib/tipos";
 
 export const campo =
@@ -87,7 +88,28 @@ export function FechaEntrega({ tarea }: { tarea: Pick<Tarea, "fecha_entrega" | "
   );
 }
 
-export function ListaTareas({ tareas, vacio }: { tareas: Tarea[]; vacio: string }) {
+/** Proyecto de ARL y su etapa, o la campaña / taller / curso de la tarea. */
+export function ContextoTarea({ tarea }: { tarea: Pick<Tarea, "proyecto" | "fase" | "iniciativa"> }) {
+  if (tarea.proyecto) {
+    const fase = textoFase(tarea.fase);
+    return (
+      <span className="inline-flex min-w-0 items-center gap-1 rounded-full bg-[#f7e3e1] px-2 py-0.5 font-medium text-[#8a2a24]">
+        <span className="truncate">Proyecto: {tarea.proyecto.nombre}</span>
+        {fase && <span className="shrink-0 font-semibold">· {fase}</span>}
+      </span>
+    );
+  }
+  if (tarea.iniciativa) {
+    return (
+      <span className="inline-flex min-w-0 items-center rounded-full bg-[#e3e6f3] px-2 py-0.5 font-medium text-noche">
+        <span className="truncate">{textoTipoIniciativa(tarea.iniciativa.tipo)}: {tarea.iniciativa.nombre}</span>
+      </span>
+    );
+  }
+  return null;
+}
+
+export function ListaTareas({ tareas, vacio, contexto = true }: { tareas: Tarea[]; vacio: string; /** Mostrar proyecto/campaña de cada tarea. */ contexto?: boolean }) {
   if (!tareas.length) {
     return <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-gris">{vacio}</p>;
   }
@@ -110,8 +132,9 @@ export function ListaTareas({ tareas, vacio }: { tareas: Tarea[]; vacio: string 
             >
               <div className="min-w-0">
                 <p className="font-medium text-noche lg:truncate">{t.titulo}</p>
-                <p className="mt-1 flex items-center gap-2.5 text-xs text-gris">
+                <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-gris">
                   <span className="rounded-full bg-fondo px-2 py-0.5 font-medium text-noche ring-1 ring-linea">{t.area?.nombre}</span>
+                  {contexto && <ContextoTarea tarea={t} />}
                   <InsigniaPrioridad prioridad={t.prioridad} />
                 </p>
               </div>

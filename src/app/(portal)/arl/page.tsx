@@ -5,7 +5,7 @@ import { Avatar } from "@/components/ui";
 import { ESTADOS_PROYECTO, FASES, LINEAS, SELECT_PROYECTO, obtenerArl, opcion, stockBajo, type Proyecto } from "@/lib/arl";
 import { hoy, nombreDe } from "@/lib/formato";
 
-/** ARL · Proyectos: tablero por las 5 etapas del enfoque de desarrollo. */
+/** ARL · Proyectos principales (cada uno organiza sus tareas por las 5 etapas). */
 export default async function ArlProyectosPage({ searchParams }: { searchParams: Promise<{ linea?: string }> }) {
   const { linea } = await searchParams;
   const { supabase, arl, jefe } = await obtenerArl();
@@ -67,68 +67,58 @@ export default async function ArlProyectosPage({ searchParams }: { searchParams:
         )}
       </div>
 
-      {/* Tablero: una columna por etapa (en celular se desliza hacia el costado) */}
-      <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
-        <div className="grid min-w-[1100px] grid-cols-5 gap-3">
-          {FASES.map((f, i) => {
-            const lista = enCurso.filter((p) => p.fase === f.valor);
+      {/* Proyectos principales: cada tarjeta muestra en qué etapa va; al entrar se ven sus tareas por etapa */}
+      {enCurso.length > 0 && (
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {enCurso.map((p) => {
+            const r = resumen(p.id);
+            const estado = opcion(ESTADOS_PROYECTO, p.estado);
+            const etapa = FASES.findIndex((f) => f.valor === p.fase);
             return (
-              <section key={f.valor} className="flex flex-col rounded-2xl bg-[#eceef4] p-2.5">
-                <header className="mb-2.5 rounded-xl bg-noche px-3.5 py-3" title={f.detalle}>
-                  <p className="flex items-baseline justify-between gap-2">
-                    <span className="titulo-astra text-sm !text-white">
-                      <span className="text-arl">{i + 1}.</span> {f.texto}
-                    </span>
-                    <span className="text-xs font-semibold text-slate-400">{lista.length}</span>
+              <li key={p.id}>
+                <Link
+                  href={`/arl/proyectos/${p.id}`}
+                  className="flex h-full flex-col rounded-2xl bg-white p-5 ring-1 ring-linea transition hover:-translate-y-0.5 hover:ring-arl"
+                >
+                  <p className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-arl">{opcion(LINEAS, p.linea).corto}</span>
+                    {p.estado !== "activo" && <Etiqueta clase={estado.clase}>{estado.texto}</Etiqueta>}
                   </p>
-                  <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-slate-400">{f.detalle}</p>
-                </header>
-                <ul className="flex flex-1 flex-col gap-2.5">
-                  {lista.length === 0 && <li className="px-2 py-6 text-center text-xs text-gris">Sin proyectos</li>}
-                  {lista.map((p) => {
-                    const r = resumen(p.id);
-                    const estado = opcion(ESTADOS_PROYECTO, p.estado);
-                    return (
-                      <li key={p.id}>
-                        <Link
-                          href={`/arl/proyectos/${p.id}`}
-                          className="block rounded-xl bg-white p-3.5 ring-1 ring-linea transition hover:-translate-y-0.5 hover:ring-arl"
-                        >
-                          <p className="text-[11px] font-bold uppercase tracking-wide text-arl">{opcion(LINEAS, p.linea).corto}</p>
-                          <p className="mt-1 font-semibold leading-snug text-noche">{p.nombre}</p>
-                          {p.estado !== "activo" && (
-                            <p className="mt-2">
-                              <Etiqueta clase={estado.clase}>{estado.texto}</Etiqueta>
-                            </p>
-                          )}
-                          {r.total > 0 && (
-                            <div className="mt-3">
-                              <div className="h-1.5 overflow-hidden rounded-full bg-[#eceef4]">
-                                <div className="h-full rounded-full bg-arl" style={{ width: `${(r.listos / r.total) * 100}%` }} />
-                              </div>
-                              <p className="mt-1 text-[11px] text-gris">
-                                {r.listos} de {r.total} componentes listos
-                              </p>
-                            </div>
-                          )}
-                          <div className="mt-3 flex items-center justify-between gap-2 text-xs text-gris">
-                            <span className="flex min-w-0 items-center gap-1.5">
-                              <Avatar persona={p.responsable} />
-                              <span className="truncate">{p.responsable ? nombreDe(p.responsable).split(" ")[0] : "Sin responsable"}</span>
-                              {!!p.participantes?.length && <span className="shrink-0 font-semibold text-noche">+{p.participantes.length}</span>}
-                            </span>
-                            {r.tareas > 0 && <span className="shrink-0 font-medium text-noche">{r.tareas} tarea{r.tareas === 1 ? "" : "s"}</span>}
-                          </div>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
+                  <p className="mt-1.5 text-lg font-bold leading-snug text-noche">{p.nombre}</p>
+
+                  {/* Las 5 etapas, con la actual resaltada */}
+                  <div className="mt-4">
+                    <div className="flex gap-1" aria-hidden>
+                      {FASES.map((f, i) => (
+                        <span key={f.valor} className={`h-1.5 flex-1 rounded-full ${i < etapa ? "bg-noche" : i === etapa ? "bg-arl" : "bg-[#eceef4]"}`} />
+                      ))}
+                    </div>
+                    <p className="mt-1.5 text-xs text-gris">
+                      Etapa {etapa + 1} de 5: <strong className="text-noche">{FASES[etapa]?.texto}</strong>
+                    </p>
+                  </div>
+
+                  {r.total > 0 && (
+                    <p className="mt-2 text-xs text-gris">
+                      {r.listos} de {r.total} componentes listos
+                    </p>
+                  )}
+                  <div className="mt-auto flex items-center justify-between gap-2 pt-4 text-xs text-gris">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <Avatar persona={p.responsable} />
+                      <span className="truncate">{p.responsable ? nombreDe(p.responsable).split(" ")[0] : "Sin responsable"}</span>
+                      {!!p.participantes?.length && <span className="shrink-0 font-semibold text-noche">+{p.participantes.length}</span>}
+                    </span>
+                    <span className="shrink-0 font-medium text-noche">
+                      {r.tareas > 0 ? `${r.tareas} tarea${r.tareas === 1 ? "" : "s"} activa${r.tareas === 1 ? "" : "s"}` : "Sin tareas activas"}
+                    </span>
+                  </div>
+                </Link>
+              </li>
             );
           })}
-        </div>
-      </div>
+        </ul>
+      )}
 
       {proyectos.length === 0 && (
         <p className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-gris">

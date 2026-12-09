@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 type Enlace = { href: string; texto: string };
-export type Vista = { href: string; texto: string; arl?: boolean };
+export type Vista = { href: string; texto: string; /** Color del punto del área. */ punto: string };
 
 export function Navegacion({ enlaces, vistas }: { enlaces: Enlace[]; vistas: Vista[] }) {
   const ruta = usePathname();
@@ -32,7 +32,7 @@ export function Navegacion({ enlaces, vistas }: { enlaces: Enlace[]; vistas: Vis
           </span>
           {vistas.map((v) => (
             <Link key={v.href} href={v.href} aria-current={activo(v.href) ? "page" : undefined} className={clase(activo(v.href))}>
-              <span aria-hidden className={`size-2 shrink-0 rounded-full ${v.arl ? "bg-[#c53f2f]" : "bg-dorado/70"}`} />
+              <span aria-hidden className={`size-2 shrink-0 rounded-full ${v.punto}`} />
               {v.texto}
             </Link>
           ))}

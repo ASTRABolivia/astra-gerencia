@@ -18,7 +18,13 @@ export default async function PortalLayout({ children }: { children: React.React
   }
   // ARL primero: es la primera área con herramientas propias.
   areas.sort((a, b) => Number(b.clave === "arl") - Number(a.clave === "arl") || a.nombre.localeCompare(b.nombre));
-  const vistas: Vista[] = areas.map((a) => ({ href: rutaArea(a), texto: a.clave === "arl" ? "ARL Investigación" : a.clave === "finanzas" ? "Finanzas" : a.nombre, arl: a.clave === "arl" }));
+  // Color del punto de cada área en el menú.
+  const PUNTOS: Record<string, string> = { arl: "bg-[#c53f2f]", finanzas: "bg-emerald-500", marketing: "bg-violet-500", academy: "bg-sky-400" };
+  const vistas: Vista[] = areas.map((a) => ({
+    href: rutaArea(a),
+    texto: a.clave === "arl" ? "ARL Investigación" : a.clave === "finanzas" ? "Finanzas" : a.nombre,
+    punto: PUNTOS[a.clave ?? ""] ?? "bg-dorado/70",
+  }));
 
   const enlaces = [
     { href: "/", texto: "Inicio" },

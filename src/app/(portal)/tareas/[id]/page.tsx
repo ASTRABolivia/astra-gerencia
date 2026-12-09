@@ -6,6 +6,7 @@ import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
 import { Avatar, Barra, FechaEntrega, InsigniaEstado, InsigniaPrioridad, Tarjeta, campo, etiqueta } from "@/components/ui";
 import { actualizarAvance, agregarNota, borrarNota, borrarTarea, editarTarea } from "@/lib/acciones/tareas";
 import { ESTADOS, fecha, fechaHora, nombreDe, puedeGestionar } from "@/lib/formato";
+import { textoFase, textoTipoIniciativa } from "@/lib/contexto-tarea";
 import { personasConAreas } from "@/lib/personas";
 import { obtenerSesion } from "@/lib/sesion";
 import { SELECT_TAREA, type Nota, type Tarea } from "@/lib/tipos";
@@ -22,11 +23,12 @@ export default async function TareaPage({ params }: { params: Promise<{ id: stri
   const gestiona = puedeGestionar(perfil, tarea);
   const esResponsable = tarea.responsable_id === perfil.id || !!tarea.participantes?.some((p) => p.perfil_id === perfil.id);
 
-  const [{ data: notasData }, { data: areas }, personas, { data: proyectos }] = await Promise.all([
+  const [{ data: notasData }, { data: areas }, personas, { data: proyectos }, { data: iniciativas }] = await Promise.all([
     supabase.from("notas").select("id, tarea_id, autor_id, texto, creado_en, autor:perfiles(id, nombre, email)").eq("tarea_id", id).order("creado_en"),
     gestiona ? supabase.from("areas").select("id, nombre, clave").order("nombre") : Promise.resolve({ data: [] }),
     gestiona ? personasConAreas(supabase) : Promise.resolve([]),
     supabase.from("arl_proyectos").select("id, nombre").order("nombre"),
+    gestiona ? supabase.from("iniciativas").select("id, nombre, tipo, area_id").order("nombre") : Promise.resolve({ data: [] }),
   ]);
   const proyecto = (proyectos ?? []).find((p) => p.id === tarea.proyecto_id);
   const notas = (notasData ?? []) as unknown as Nota[];
@@ -34,7 +36,10 @@ export default async function TareaPage({ params }: { params: Promise<{ id: stri
   const datos = [
     { k: tarea.participantes?.length ? "Equipo de la tarea" : "Responsable", v: <Participantes responsable={tarea.responsable} participantes={tarea.participantes} /> },
     { k: "Área", v: tarea.area?.nombre },
-    ...(proyecto ? [{ k: "Proyecto ARL", v: <Link href={`/arl/proyectos/${proyecto.id}`} className="font-medium text-rojo hover:underline">{proyecto.nombre}</Link> }] : []),
+    ...(proyecto
+      ? [{ k: "Proyecto ARL", v: <><Link href={`/arl/proyectos/${proyecto.id}`} className="font-medium text-rojo hover:underline">{proyecto.nombre}</Link>{tarea.fase && <span className="text-gris"> · Etapa: <strong className="text-noche">{textoFase(tarea.fase)}</strong></span>}</> }]
+      : []),
+    ...(tarea.iniciativa ? [{ k: textoTipoIniciativa(tarea.iniciativa.tipo), v: tarea.iniciativa.nombre }] : []),
     { k: "Inicio", v: fecha(tarea.fecha_inicio) },
     { k: "Entrega", v: <FechaEntrega tarea={tarea} /> },
     { k: "Prioridad", v: <InsigniaPrioridad prioridad={tarea.prioridad} /> },
@@ -83,7 +88,7 @@ export default async function TareaPage({ params }: { params: Promise<{ id: stri
               <details>
                 <summary className="titulo-astra cursor-pointer text-sm tracking-wide">Editar datos de la tarea</summary>
                 <Formulario accion={editarTarea.bind(null, tarea.id)} className="mt-4">
-                  <CamposTarea tarea={tarea} areas={areas ?? []} personas={personas} perfil={perfil} proyectos={proyectos ?? []} />
+                  <CamposTarea tarea={tarea} areas={areas ?? []} personas={personas} perfil={perfil} proyectos={proyectos ?? []} iniciativas={iniciativas ?? []} />
                   <div className="mt-5"><Boton>Guardar cambios</Boton></div>
                 </Formulario>
               </details>
