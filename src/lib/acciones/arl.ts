@@ -14,6 +14,8 @@ import {
   TIPOS_PRUEBA,
   obtenerArl,
 } from "../arl";
+import { reemplazarParticipantes } from "../guardar-participantes";
+import { leerParticipantes } from "../participantes";
 import type { Estado } from "../tipos";
 
 /*
@@ -64,12 +66,15 @@ export async function crearProyecto(_: Estado, fd: FormData): Promise<Estado> {
   if (!jefe) return { error: "Solo el jefe de ARL puede crear proyectos." };
   const r = leerProyecto(fd);
   if ("error" in r) return { error: r.error };
+  const participantes = leerParticipantes(fd, r.datos.responsable_id);
+  if ("error" in participantes) return { error: participantes.error };
   const { data, error } = await supabase
     .from("arl_proyectos")
     .insert({ ...r.datos, creado_por: perfil.id })
     .select("id")
     .single();
   if (error || !data) return { error: "No se pudo crear el proyecto." };
+  await reemplazarParticipantes(supabase, "proyecto", data.id, participantes);
   refrescar();
   redirect(`/arl/proyectos/${data.id}`);
 }
@@ -78,8 +83,13 @@ export async function editarProyecto(id: string, _: Estado, fd: FormData): Promi
   const { supabase } = await obtenerArl();
   const r = leerProyecto(fd);
   if ("error" in r) return { error: r.error };
+  const participantes = leerParticipantes(fd, r.datos.responsable_id);
+  if ("error" in participantes) return { error: participantes.error };
   const { data, error } = await supabase.from("arl_proyectos").update(r.datos).eq("id", id).select("id");
   if (error || !data?.length) return { error: "No se pudo guardar. Solo el jefe de ARL edita proyectos." };
+  if (!(await reemplazarParticipantes(supabase, "proyecto", id, participantes))) {
+    return { error: "Se guardó el proyecto, pero no los participantes. Intenta de nuevo." };
+  }
   refrescar();
   return { ok: "Proyecto guardado." };
 }
@@ -162,8 +172,12 @@ export async function registrarPrueba(_: Estado, fd: FormData): Promise<Estado> 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return { error: "Pon la fecha de la prueba." };
   if (altura !== null && (Number.isNaN(altura) || altura < 0)) return { error: "La altura debe ser un número en metros." };
   if (proyecto_id && !ID.test(proyecto_id)) return { error: "Proyecto no válido." };
+  const responsable_id = opcional(fd, "responsable_id");
+  if (responsable_id && !ID.test(responsable_id)) return { error: "Responsable no válido." };
+  const participantes = leerParticipantes(fd, responsable_id);
+  if ("error" in participantes) return { error: participantes.error };
 
-  const { error } = await supabase.from("arl_pruebas").insert({
+  const { data, error } = await supabase.from("arl_pruebas").insert({
     tipo,
     resultado,
     titulo: titulo.slice(0, 160),
@@ -172,11 +186,27 @@ export async function registrarPrueba(_: Estado, fd: FormData): Promise<Estado> 
     lugar: opcional(fd, "lugar"),
     observaciones: opcional(fd, "observaciones"),
     proyecto_id,
+    responsable_id,
     registrado_por: perfil.id,
-  });
-  if (error) return { error: "No se pudo registrar la prueba." };
+  }).select("id").single();
+  if (error || !data) return { error: "No se pudo registrar la prueba." };
+  await reemplazarParticipantes(supabase, "prueba", data.id, participantes);
   refrescar();
   return { ok: "Prueba registrada en la bitácora." };
+}
+
+/** Cambiar el responsable y el equipo de una prueba (quien la registró o el jefe de ARL). */
+export async function editarEquipoPrueba(id: string, _: Estado, fd: FormData): Promise<Estado> {
+  const { supabase } = await obtenerArl();
+  const responsable_id = opcional(fd, "responsable_id");
+  if (responsable_id && !ID.test(responsable_id)) return { error: "Responsable no válido." };
+  const participantes = leerParticipantes(fd, responsable_id);
+  if ("error" in participantes) return { error: participantes.error };
+  const { data } = await supabase.from("arl_pruebas").update({ responsable_id }).eq("id", id).select("id");
+  if (!data?.length) return { error: "Solo quien registró la prueba o el jefe de ARL pueden cambiar su equipo." };
+  if (!(await reemplazarParticipantes(supabase, "prueba", id, participantes))) return { error: "No se pudo guardar el equipo." };
+  refrescar();
+  return { ok: "Equipo de la prueba guardado." };
 }
 
 export async function borrarPrueba(id: string): Promise<Estado> {

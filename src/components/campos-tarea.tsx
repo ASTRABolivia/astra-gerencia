@@ -1,7 +1,8 @@
-import { AreaYProyecto } from "./area-y-proyecto";
+import { AreaYPersonas } from "./area-y-proyecto";
 import { campo, etiqueta } from "./ui";
-import { PRIORIDADES, areasQueDirige, nombreDe } from "@/lib/formato";
-import type { Area, Perfil, PersonaResumen, Tarea } from "@/lib/tipos";
+import { PRIORIDADES, areasQueDirige } from "@/lib/formato";
+import type { Participante, PersonaOpcion } from "@/lib/participantes";
+import type { Area, Perfil, Tarea } from "@/lib/tipos";
 
 export function CamposTarea({
   tarea,
@@ -14,7 +15,8 @@ export function CamposTarea({
 }: {
   tarea?: Tarea;
   areas: Pick<Area, "id" | "nombre" | "clave">[];
-  personas: PersonaResumen[];
+  /** Personas activas con sus áreas: se filtran por el área elegida (más los admins). */
+  personas: PersonaOpcion[];
   perfil: Perfil;
   /** Proyectos de ARL para vincular la tarea (solo si la persona está en ARL). */
   proyectos?: { id: string; nombre: string }[];
@@ -38,22 +40,16 @@ export function CamposTarea({
         <label htmlFor="descripcion" className={etiqueta}>Detalle</label>
         <textarea id="descripcion" name="descripcion" rows={4} defaultValue={tarea?.descripcion ?? ""} className={campo} placeholder="Qué hay que hacer, entregables, enlaces…" />
       </div>
-      <AreaYProyecto
+      <AreaYPersonas
         areas={areasPermitidas}
         areaInicial={areaPorDefecto}
         proyectos={proyectos}
         areaArlId={areaArlId}
         proyectoInicial={tarea?.proyecto_id ?? proyectoInicial ?? ""}
+        personas={personas}
+        responsableInicial={tarea?.responsable_id ?? ""}
+        participantesIniciales={(tarea?.participantes ?? []) as Participante[]}
       />
-      <div>
-        <label htmlFor="responsable_id" className={etiqueta}>Responsable</label>
-        <select id="responsable_id" name="responsable_id" defaultValue={tarea?.responsable_id ?? ""} className={campo}>
-          <option value="">Sin asignar</option>
-          {personas.map((p) => (
-            <option key={p.id} value={p.id}>{nombreDe(p)}</option>
-          ))}
-        </select>
-      </div>
       <div>
         <label htmlFor="fecha_inicio" className={etiqueta}>Fecha de inicio</label>
         <input id="fecha_inicio" name="fecha_inicio" type="date" defaultValue={tarea?.fecha_inicio ?? ""} className={campo} />

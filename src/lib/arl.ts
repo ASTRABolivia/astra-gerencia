@@ -2,6 +2,7 @@ import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { esJefeDe, estaEnArea } from "./formato";
 import { obtenerSesion } from "./sesion";
+import type { Participante } from "./participantes";
 import type { Area, PersonaResumen } from "./tipos";
 
 /*
@@ -103,9 +104,10 @@ export type Proyecto = {
   creado_en: string;
   actualizado_en: string;
   responsable: PersonaResumen | null;
+  participantes?: Participante[];
 };
 export const SELECT_PROYECTO =
-  "id, nombre, descripcion, linea, fase, estado, responsable_id, fecha_inicio, fecha_objetivo, creado_en, actualizado_en, responsable:perfiles!arl_proyectos_responsable_id_fkey(id, nombre, email)";
+  "id, nombre, descripcion, linea, fase, estado, responsable_id, fecha_inicio, fecha_objetivo, creado_en, actualizado_en, responsable:perfiles!arl_proyectos_responsable_id_fkey(id, nombre, email), participantes:arl_proyecto_participantes(perfil_id, grado, nivel, persona:perfiles(id, nombre, email))";
 
 export type Componente = {
   id: string;
@@ -128,12 +130,15 @@ export type Prueba = {
   resultado: Resultado;
   observaciones: string | null;
   registrado_por: string | null;
+  responsable_id: string | null;
   creado_en: string;
   proyecto: { id: string; nombre: string } | null;
   autor: PersonaResumen | null;
+  responsable: PersonaResumen | null;
+  participantes?: Participante[];
 };
 export const SELECT_PRUEBA =
-  "id, proyecto_id, tipo, titulo, fecha, lugar, altura_m, resultado, observaciones, registrado_por, creado_en, proyecto:arl_proyectos(id, nombre), autor:perfiles!arl_pruebas_registrado_por_fkey(id, nombre, email)";
+  "id, proyecto_id, tipo, titulo, fecha, lugar, altura_m, resultado, observaciones, registrado_por, responsable_id, creado_en, proyecto:arl_proyectos(id, nombre), autor:perfiles!arl_pruebas_registrado_por_fkey(id, nombre, email), responsable:perfiles!arl_pruebas_responsable_id_fkey(id, nombre, email), participantes:arl_prueba_participantes(perfil_id, grado, nivel, persona:perfiles(id, nombre, email))";
 
 export type Material = {
   id: string;

@@ -118,6 +118,14 @@ export function ListaTareas({ tareas, vacio }: { tareas: Tarea[]; vacio: string 
               <div className="flex min-w-0 items-center gap-2 text-sm text-noche">
                 <Avatar persona={t.responsable} />
                 <span className="truncate">{nombreDe(t.responsable)}</span>
+                {!!t.participantes?.length && (
+                  <span
+                    title={`${t.participantes.length} persona${t.participantes.length === 1 ? "" : "s"} más en la tarea`}
+                    className="shrink-0 rounded-full bg-fondo px-2 py-0.5 text-xs font-semibold text-gris ring-1 ring-linea"
+                  >
+                    +{t.participantes.length}
+                  </span>
+                )}
               </div>
               <span className="text-sm text-gris">
                 <span className="text-slate-400 lg:hidden">Inicio: </span>

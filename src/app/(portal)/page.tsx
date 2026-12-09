@@ -14,7 +14,7 @@ export default async function InicioPage() {
 
   const hoyStr = hoy();
   const enUnaSemana = sumarDias(hoyStr, 7);
-  const mias = tareas.filter((t) => t.responsable_id === perfil.id);
+  const mias = tareas.filter((t) => t.responsable_id === perfil.id || t.participantes?.some((p) => p.perfil_id === perfil.id));
   const abiertas = mias.filter((t) => t.estado !== "completada");
   const vencidas = abiertas.filter(estaVencida);
   const semana = abiertas.filter((t) => t.fecha_entrega && t.fecha_entrega >= hoyStr && t.fecha_entrega <= enUnaSemana);

@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { CamposProyecto, personasDeArl } from "@/components/arl/campos-proyecto";
 import { Etiqueta, SeccionArl, botonArl } from "@/components/arl/ui";
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
-import { Avatar, ListaTareas, Tarjeta, campo, etiqueta } from "@/components/ui";
+import { Participantes } from "@/components/participantes";
+import { ListaTareas, Tarjeta, campo, etiqueta } from "@/components/ui";
 import {
   agregarComponente,
   borrarComponente,
@@ -28,7 +29,7 @@ import {
   type Proyecto,
   type Prueba,
 } from "@/lib/arl";
-import { fecha, nombreDe } from "@/lib/formato";
+import { fecha } from "@/lib/formato";
 import { SELECT_TAREA, type Tarea } from "@/lib/tipos";
 
 export default async function ProyectoPage({ params }: { params: Promise<{ id: string }> }) {
@@ -219,8 +220,8 @@ export default async function ProyectoPage({ params }: { params: Promise<{ id: s
             <SeccionArl>Datos</SeccionArl>
             <dl className="space-y-3 text-sm">
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-arl">Responsable</dt>
-                <dd className="mt-1 flex items-center gap-2 text-noche"><Avatar persona={p.responsable} />{nombreDe(p.responsable)}</dd>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-arl">{p.participantes?.length ? "Equipo del proyecto" : "Responsable"}</dt>
+                <dd className="mt-1.5 text-noche"><Participantes responsable={p.responsable} participantes={p.participantes} /></dd>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>

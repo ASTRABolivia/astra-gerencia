@@ -115,6 +115,7 @@ export default async function ArlProyectosPage({ searchParams }: { searchParams:
                             <span className="flex min-w-0 items-center gap-1.5">
                               <Avatar persona={p.responsable} />
                               <span className="truncate">{p.responsable ? nombreDe(p.responsable).split(" ")[0] : "Sin responsable"}</span>
+                              {!!p.participantes?.length && <span className="shrink-0 font-semibold text-noche">+{p.participantes.length}</span>}
                             </span>
                             {r.tareas > 0 && <span className="shrink-0 font-medium text-noche">{r.tareas} tarea{r.tareas === 1 ? "" : "s"}</span>}
                           </div>

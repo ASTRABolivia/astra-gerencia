@@ -1,8 +1,11 @@
 import Link from "next/link";
+import { personasDeArl } from "@/components/arl/campos-proyecto";
 import { Cifra, Etiqueta, SeccionArl } from "@/components/arl/ui";
+import { Participantes } from "@/components/participantes";
+import { ResponsableYParticipantes } from "@/components/responsable-y-participantes";
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
 import { Tarjeta, campo, etiqueta } from "@/components/ui";
-import { borrarPrueba, registrarPrueba } from "@/lib/acciones/arl";
+import { borrarPrueba, editarEquipoPrueba, registrarPrueba } from "@/lib/acciones/arl";
 import { RESULTADOS, SELECT_PRUEBA, TIPOS_PRUEBA, obtenerArl, opcion, type Prueba } from "@/lib/arl";
 import { fecha, hoy, nombreDe } from "@/lib/formato";
 
@@ -11,15 +14,16 @@ const metros = (m: number | null) => (m == null ? "—" : `${Number(m).toLocaleS
 /** ARL · Bitácora de pruebas de motor y lanzamientos. */
 export default async function BitacoraPage({ searchParams }: { searchParams: Promise<{ proyecto?: string; tipo?: string }> }) {
   const { proyecto, tipo } = await searchParams;
-  const { supabase, perfil, jefe } = await obtenerArl();
+  const { supabase, perfil, jefe, arl } = await obtenerArl();
 
   let consulta = supabase.from("arl_pruebas").select(SELECT_PRUEBA).order("fecha", { ascending: false }).order("creado_en", { ascending: false });
   if (proyecto && /^[0-9a-f-]{36}$/i.test(proyecto)) consulta = consulta.eq("proyecto_id", proyecto);
   if (tipo && TIPOS_PRUEBA.some((t) => t.valor === tipo)) consulta = consulta.eq("tipo", tipo);
 
-  const [{ data }, { data: proyectos }] = await Promise.all([
+  const [{ data }, { data: proyectos }, personas] = await Promise.all([
     consulta,
     supabase.from("arl_proyectos").select("id, nombre").order("nombre"),
+    personasDeArl(supabase, arl.id),
   ]);
   const pruebas = (data ?? []) as unknown as Prueba[];
   const exitos = pruebas.filter((p) => p.resultado === "exito").length;
@@ -95,6 +99,11 @@ export default async function BitacoraPage({ searchParams }: { searchParams: Pro
                     )}
                   </dl>
                   {b.observaciones && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-fondo px-3.5 py-2.5 text-sm text-noche">{b.observaciones}</p>}
+                  {(b.responsable || !!b.participantes?.length) && (
+                    <div className="mt-3 text-sm text-noche">
+                      <Participantes responsable={b.responsable} participantes={b.participantes} />
+                    </div>
+                  )}
                   <div className="mt-3 flex items-center justify-between gap-3 text-xs text-gris">
                     <span>Registró {nombreDe(b.autor)}</span>
                     {puedeBorrar && (
@@ -103,6 +112,20 @@ export default async function BitacoraPage({ searchParams }: { searchParams: Pro
                       </BotonConfirmar>
                     )}
                   </div>
+                  {puedeBorrar && (
+                    <details className="mt-3 border-t border-linea pt-3">
+                      <summary className="cursor-pointer text-xs font-semibold text-noche">Cambiar responsable y equipo</summary>
+                      <Formulario accion={editarEquipoPrueba.bind(null, b.id)} className="mt-3 grid gap-3 sm:grid-cols-2">
+                        <ResponsableYParticipantes
+                          idCampo={`responsable-${b.id}`}
+                          personas={personas}
+                          responsableInicial={b.responsable_id ?? ""}
+                          participantesIniciales={b.participantes ?? []}
+                        />
+                        <div className="sm:col-span-2"><Boton variante="secundario" className="text-xs">Guardar equipo</Boton></div>
+                      </Formulario>
+                    </details>
+                  )}
                 </li>
               );
             })}
@@ -140,6 +163,9 @@ export default async function BitacoraPage({ searchParams }: { searchParams: Pro
                   ))}
                 </select>
               </label>
+              <div className="space-y-4">
+                <ResponsableYParticipantes idCampo="responsable-nueva" personas={personas} responsableInicial={perfil.id} />
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <label className={etiqueta}>
                   Lugar

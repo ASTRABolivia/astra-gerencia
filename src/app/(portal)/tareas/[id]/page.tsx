@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CamposTarea } from "@/components/campos-tarea";
+import { Participantes } from "@/components/participantes";
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
 import { Avatar, Barra, FechaEntrega, InsigniaEstado, InsigniaPrioridad, Tarjeta, campo, etiqueta } from "@/components/ui";
 import { actualizarAvance, agregarNota, borrarNota, borrarTarea, editarTarea } from "@/lib/acciones/tareas";
 import { ESTADOS, fecha, fechaHora, nombreDe, puedeGestionar } from "@/lib/formato";
+import { personasConAreas } from "@/lib/personas";
 import { obtenerSesion } from "@/lib/sesion";
-import { SELECT_TAREA, type Nota, type PersonaResumen, type Tarea } from "@/lib/tipos";
+import { SELECT_TAREA, type Nota, type Tarea } from "@/lib/tipos";
 
 export default async function TareaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -18,19 +20,19 @@ export default async function TareaPage({ params }: { params: Promise<{ id: stri
   const tarea = data as unknown as Tarea;
 
   const gestiona = puedeGestionar(perfil, tarea);
-  const esResponsable = tarea.responsable_id === perfil.id;
+  const esResponsable = tarea.responsable_id === perfil.id || !!tarea.participantes?.some((p) => p.perfil_id === perfil.id);
 
-  const [{ data: notasData }, { data: areas }, { data: personas }, { data: proyectos }] = await Promise.all([
+  const [{ data: notasData }, { data: areas }, personas, { data: proyectos }] = await Promise.all([
     supabase.from("notas").select("id, tarea_id, autor_id, texto, creado_en, autor:perfiles(id, nombre, email)").eq("tarea_id", id).order("creado_en"),
     gestiona ? supabase.from("areas").select("id, nombre, clave").order("nombre") : Promise.resolve({ data: [] }),
-    gestiona ? supabase.from("perfiles").select("id, nombre, email").eq("activo", true).order("nombre") : Promise.resolve({ data: [] }),
+    gestiona ? personasConAreas(supabase) : Promise.resolve([]),
     supabase.from("arl_proyectos").select("id, nombre").order("nombre"),
   ]);
   const proyecto = (proyectos ?? []).find((p) => p.id === tarea.proyecto_id);
   const notas = (notasData ?? []) as unknown as Nota[];
 
   const datos = [
-    { k: "Responsable", v: <span className="flex items-center gap-2"><Avatar persona={tarea.responsable} />{nombreDe(tarea.responsable)}</span> },
+    { k: tarea.participantes?.length ? "Equipo de la tarea" : "Responsable", v: <Participantes responsable={tarea.responsable} participantes={tarea.participantes} /> },
     { k: "Área", v: tarea.area?.nombre },
     ...(proyecto ? [{ k: "Proyecto ARL", v: <Link href={`/arl/proyectos/${proyecto.id}`} className="font-medium text-rojo hover:underline">{proyecto.nombre}</Link> }] : []),
     { k: "Inicio", v: fecha(tarea.fecha_inicio) },
@@ -81,7 +83,7 @@ export default async function TareaPage({ params }: { params: Promise<{ id: stri
               <details>
                 <summary className="titulo-astra cursor-pointer text-sm tracking-wide">Editar datos de la tarea</summary>
                 <Formulario accion={editarTarea.bind(null, tarea.id)} className="mt-4">
-                  <CamposTarea tarea={tarea} areas={areas ?? []} personas={(personas ?? []) as PersonaResumen[]} perfil={perfil} proyectos={proyectos ?? []} />
+                  <CamposTarea tarea={tarea} areas={areas ?? []} personas={personas} perfil={perfil} proyectos={proyectos ?? []} />
                   <div className="mt-5"><Boton>Guardar cambios</Boton></div>
                 </Formulario>
               </details>

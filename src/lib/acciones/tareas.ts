@@ -7,6 +7,8 @@ import { obtenerSesion } from "../sesion";
 import { avisarTareaAsignada } from "../correo";
 import { crearClienteAdmin } from "../supabase/server";
 import { ESTADOS, PRIORIDADES, nombreDe, puedeGestionar } from "../formato";
+import { reemplazarParticipantes } from "../guardar-participantes";
+import { etiquetaGrado, leerParticipantes } from "../participantes";
 import type { Estado, EstadoTarea, Perfil, Prioridad } from "../tipos";
 
 const texto = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -37,7 +39,7 @@ function leerTarea(fd: FormData) {
  * para que guardar la tarea no tenga que esperar al correo.
  * No avisa si la persona se asigna la tarea a sí misma o si su cuenta está inactiva.
  */
-function avisarAsignacion(tareaId: string, responsableId: string | null, quien: Perfil) {
+function avisarAsignacion(tareaId: string, responsableId: string | null, quien: Perfil, grado?: string) {
   if (!responsableId || responsableId === quien.id) return;
   after(async () => {
     try {
@@ -56,6 +58,7 @@ function avisarAsignacion(tareaId: string, responsableId: string | null, quien: 
         para: persona.email,
         nombre: nombreDe(persona),
         asignadoPor: nombreDe(quien),
+        grado,
         tarea: { ...tarea, area: area?.nombre ?? null },
       });
     } catch (e) {
@@ -68,6 +71,8 @@ export async function crearTarea(_: Estado, fd: FormData): Promise<Estado> {
   const { supabase, perfil } = await obtenerSesion();
   const r = leerTarea(fd);
   if ("error" in r) return { error: r.error };
+  const participantes = leerParticipantes(fd, r.datos.responsable_id);
+  if ("error" in participantes) return { error: participantes.error };
   if (!puedeGestionar(perfil, r.datos)) return { error: "Solo puedes crear tareas de las áreas que diriges." };
 
   const { data, error } = await supabase
@@ -81,6 +86,8 @@ export async function crearTarea(_: Estado, fd: FormData): Promise<Estado> {
   }
 
   avisarAsignacion(data.id, r.datos.responsable_id, perfil);
+  const nuevos = await reemplazarParticipantes(supabase, "tarea", data.id, participantes);
+  for (const p of nuevos ?? []) avisarAsignacion(data.id, p.perfil_id, perfil, etiquetaGrado(p));
   revalidatePath("/", "layout");
   redirect(`/tareas/${data.id}`);
 }
@@ -89,6 +96,8 @@ export async function editarTarea(id: string, _: Estado, fd: FormData): Promise<
   const { supabase, perfil } = await obtenerSesion();
   const r = leerTarea(fd);
   if ("error" in r) return { error: r.error };
+  const participantes = leerParticipantes(fd, r.datos.responsable_id);
+  if ("error" in participantes) return { error: participantes.error };
 
   const { data: antes } = await supabase.from("tareas").select("responsable_id").eq("id", id).maybeSingle();
 
@@ -102,6 +111,9 @@ export async function editarTarea(id: string, _: Estado, fd: FormData): Promise<
   if (antes && antes.responsable_id !== r.datos.responsable_id) {
     avisarAsignacion(id, r.datos.responsable_id, perfil);
   }
+  const nuevos = await reemplazarParticipantes(supabase, "tarea", id, participantes);
+  if (!nuevos) return { error: "Se guardó la tarea, pero no los participantes. Intenta de nuevo." };
+  for (const p of nuevos) avisarAsignacion(id, p.perfil_id, perfil, etiquetaGrado(p));
 
   revalidatePath("/", "layout");
   return { ok: "Cambios guardados." };

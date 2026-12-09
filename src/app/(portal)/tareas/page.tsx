@@ -10,13 +10,21 @@ export default async function TareasPage({ searchParams }: { searchParams: Promi
   const f = await searchParams;
   const { supabase, perfil } = await obtenerSesion();
 
+  // "Mías" y "responsable" incluyen las tareas donde la persona participa (Responsable 2, Apoyo 1…).
+  const conParticipacion = async (id: string) => {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return "responsable_id.is.null,responsable_id.not.is.null";
+    const { data: part } = await supabase.from("tarea_participantes").select("tarea_id").eq("perfil_id", id);
+    const ids = (part ?? []).map((p) => p.tarea_id as string);
+    return ids.length ? `responsable_id.eq.${id},id.in.(${ids.join(",")})` : `responsable_id.eq.${id}`;
+  };
+
   let consulta = supabase.from("tareas").select(SELECT_TAREA);
-  if (f.ver === "mias") consulta = consulta.eq("responsable_id", perfil.id);
+  if (f.ver === "mias") consulta = consulta.or(await conParticipacion(perfil.id));
   if (f.area) consulta = consulta.eq("area_id", f.area);
   if (f.estado === "abiertas") consulta = consulta.neq("estado", "completada");
   else if (f.estado) consulta = consulta.eq("estado", f.estado);
   if (f.responsable === "nadie") consulta = consulta.is("responsable_id", null);
-  else if (f.responsable) consulta = consulta.eq("responsable_id", f.responsable);
+  else if (f.responsable) consulta = consulta.or(await conParticipacion(f.responsable));
   const busqueda = (f.q ?? "").replace(/[%_,()]/g, " ").trim();
   if (busqueda) consulta = consulta.ilike("titulo", `%${busqueda}%`);
 

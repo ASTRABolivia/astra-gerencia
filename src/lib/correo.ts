@@ -110,6 +110,8 @@ type AvisoTarea = {
   para: string;
   nombre: string;
   asignadoPor: string;
+  /** Si no es el responsable principal: "Responsable 2", "Apoyo 1"… */
+  grado?: string;
   tarea: {
     id: string;
     titulo: string;
@@ -124,9 +126,11 @@ export async function avisarTareaAsignada(aviso: AvisoTarea): Promise<void> {
   const { tarea } = aviso;
   await enviar({
     para: aviso.para,
-    asunto: `Nueva tarea asignada: ${tarea.titulo}`,
+    asunto: aviso.grado ? `Te sumaron a una tarea (${aviso.grado}): ${tarea.titulo}` : `Nueva tarea asignada: ${tarea.titulo}`,
     nombre: aviso.nombre,
-    intro: "Tienes una **nueva tarea asignada** en el portal interno.",
+    intro: aviso.grado
+      ? `Te sumaron a una tarea del portal interno como **${aviso.grado}**.`
+      : "Tienes una **nueva tarea asignada** en el portal interno.",
     titulo: tarea.titulo,
     descripcion: tarea.descripcion,
     filas: [
