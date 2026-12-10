@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
+import { PestanasArea } from "@/components/pestanas-area";
 import { PresupuestoArea } from "@/components/finanzas/presupuesto-area";
 import { Avatar, ListaTareas, Seccion, Tarjeta, Titulo, botonPrincipal, campo, etiqueta } from "@/components/ui";
 import { borrarIniciativa, crearIniciativa, editarIniciativa } from "@/lib/acciones/iniciativas";
@@ -27,6 +28,7 @@ export default async function AreaPage({
   if (!area) notFound();
   if (area.clave === "arl") redirect("/arl");
   if (area.clave === "finanzas") redirect("/finanzas");
+  if (area.clave === "marketing") redirect("/marketing");
   if (!estaEnArea(perfil, area.id)) redirect("/");
 
   const [{ data: tareasData }, { data: equipoData }, { data: iniData }] = await Promise.all([
@@ -93,6 +95,7 @@ export default async function AreaPage({
       >
         {area.nombre}
       </Titulo>
+      <PestanasArea areaId={area.id} activa="resumen" />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">

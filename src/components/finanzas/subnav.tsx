@@ -21,9 +21,10 @@ export function NavEntidades({ porRevisar }: { porRevisar: Record<string, number
       cuenta: porRevisar[e.valor] ?? 0,
       activo: ruta === `/finanzas/${e.valor}` || ruta.startsWith(`/finanzas/${e.valor}/`),
     })),
+    { href: "/finanzas/eventos", texto: "Eventos", detalle: "Del área, para Marketing", punto: "bg-violet-500", cuenta: 0, activo: ruta.startsWith("/finanzas/eventos") },
   ];
   return (
-    <nav aria-label="Entidades" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <nav aria-label="Entidades" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
       {opciones.map((o) => (
         <Link
           key={o.href}

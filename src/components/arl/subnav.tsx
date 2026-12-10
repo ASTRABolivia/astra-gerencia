@@ -7,6 +7,7 @@ const PESTANAS = [
   { href: "/arl", texto: "Proyectos" },
   { href: "/arl/pruebas", texto: "Bitácora de pruebas" },
   { href: "/arl/inventario", texto: "Inventario" },
+  { href: "/arl/eventos", texto: "Eventos" },
 ];
 
 /** Pestañas internas de ARL Investigación. */

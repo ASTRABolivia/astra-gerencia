@@ -208,3 +208,18 @@ export async function avisarSolicitudRevisada(aviso: {
     boton: { texto: "Ver mis solicitudes", ruta: "/solicitudes" },
   });
 }
+
+/** Aviso genérico de Marketing (publicaciones, guiones, sesiones de grabación). */
+export async function avisarMarketing(aviso: {
+  para: { email: string; nombre: string }[];
+  asunto: string;
+  intro: string;
+  titulo: string;
+  descripcion?: string | null;
+  filas: [string, string][];
+  boton: { texto: string; ruta: string };
+}): Promise<void> {
+  for (const p of aviso.para) {
+    await enviar({ ...aviso, para: p.email, nombre: p.nombre });
+  }
+}

@@ -3,6 +3,9 @@ import { Barra, ListaTareas, Pastilla, Seccion, Tarjeta, botonPrincipal } from "
 import { esAdmin, estaVencida, hoy, nombreDe, puedeCrearTareas, sumarDias } from "@/lib/formato";
 import { obtenerSesion } from "@/lib/sesion";
 import { SELECT_TAREA, type Tarea } from "@/lib/tipos";
+import { Chip, ChipPilar, textoFormato } from "@/components/marketing/ui";
+import { ESTADOS_PIEZA, SELECT_PIEZA, op, type Pieza } from "@/lib/marketing-opciones";
+import { fecha } from "@/lib/formato";
 
 export default async function InicioPage() {
   const { supabase, perfil } = await obtenerSesion();
@@ -11,6 +14,19 @@ export default async function InicioPage() {
     .select(SELECT_TAREA)
     .order("fecha_entrega", { ascending: true, nullsFirst: false });
   const tareas = (data ?? []) as unknown as Tarea[];
+
+  // Marketing: mis publicaciones, lo que espera visto bueno y mis guiones (RLS deja ver solo si corresponde).
+  const [{ data: misPiezas }, { data: porAprobar }, { data: guiones }] = await Promise.all([
+    supabase.from("mkt_piezas").select(SELECT_PIEZA).eq("responsable_id", perfil.id).neq("estado", "publicado").order("fecha", { ascending: true, nullsFirst: false }),
+    supabase.from("mkt_piezas").select("id").eq("estado", "revision"),
+    supabase.from("mkt_grabacion_videos").select("id, titulo, estado_guion, grabacion:mkt_grabaciones!inner(id, fecha, productor_id)").in("estado_guion", ["pendiente", "cambios", "revision"]),
+  ]);
+  const piezas = (misPiezas ?? []) as unknown as Pieza[];
+  const jefeMkt = perfil.rol === "admin" || perfil.areas.some((a) => a.rol_area === "jefe" && a.area?.clave === "marketing");
+  const listaGuiones = (guiones ?? []) as unknown as { id: string; titulo: string; estado_guion: string; grabacion: { id: string; fecha: string; productor_id: string | null } }[];
+  const misGuiones = listaGuiones.filter((g) => g.grabacion.productor_id === perfil.id && g.estado_guion !== "revision");
+  const guionesPorAprobar = jefeMkt ? listaGuiones.filter((g) => g.estado_guion === "revision").length : 0;
+  const piezasPorAprobar = jefeMkt ? (porAprobar ?? []).length : 0;
 
   const hoyStr = hoy();
   const enUnaSemana = sumarDias(hoyStr, 7);
@@ -92,6 +108,53 @@ export default async function InicioPage() {
               </Link>
             ))}
           </div>
+        </section>
+      )}
+
+      {(piezasPorAprobar > 0 || guionesPorAprobar > 0) && (
+        <Link href="/marketing/produccion" className="mb-8 flex items-center justify-between gap-3 rounded-2xl bg-violet-600 px-5 py-4 text-white transition hover:bg-violet-700">
+          <span className="font-semibold">
+            Marketing espera tu visto bueno: {piezasPorAprobar > 0 && `${piezasPorAprobar} publicación${piezasPorAprobar === 1 ? "" : "es"}`}
+            {piezasPorAprobar > 0 && guionesPorAprobar > 0 && " y "}
+            {guionesPorAprobar > 0 && `${guionesPorAprobar} guion${guionesPorAprobar === 1 ? "" : "es"}`}
+          </span>
+          <span aria-hidden>→</span>
+        </Link>
+      )}
+
+      {(piezas.length > 0 || misGuiones.length > 0) && (
+        <section className="mb-10">
+          <div className="mb-4 flex items-center justify-between">
+            <Seccion>Mis publicaciones de Marketing</Seccion>
+            <Link href="/marketing/produccion?mias=1" className="text-sm font-medium text-rojo hover:underline">Ver en Producción →</Link>
+          </div>
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {piezas.map((p) => {
+              const est = op(ESTADOS_PIEZA, p.estado);
+              return (
+                <li key={p.id}>
+                  <Link href={`/marketing/piezas/${p.id}`} className="block h-full rounded-2xl bg-white p-4 ring-1 ring-linea transition hover:ring-violet-400">
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-violet-700">{textoFormato(p.formato)}{p.campana && <span className="normal-case text-gris"> · {p.campana.nombre}</span>}</p>
+                    <p className="mt-1 font-semibold text-noche">{p.titulo}</p>
+                    <p className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <Chip clase={est.clase}>{est.texto}</Chip>
+                      <ChipPilar pilar={p.pilar} />
+                      <span className="text-xs text-gris">{p.fecha ? `Sale el ${fecha(p.fecha)}` : "Sin fecha"}</span>
+                    </p>
+                  </Link>
+                </li>
+              );
+            })}
+            {misGuiones.map((g) => (
+              <li key={g.id}>
+                <Link href={`/marketing/grabaciones/${g.grabacion.id}`} className="block h-full rounded-2xl bg-white p-4 ring-1 ring-linea transition hover:ring-violet-400">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-violet-700">Guion · grabación del {fecha(g.grabacion.fecha)}</p>
+                  <p className="mt-1 font-semibold text-noche">{g.titulo}</p>
+                  <p className="mt-2"><Chip clase={g.estado_guion === "cambios" ? "bg-amber-100 text-amber-800" : "bg-[#eef0f5] text-noche"}>{g.estado_guion === "cambios" ? "Con cambios" : "Por escribir"}</Chip></p>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

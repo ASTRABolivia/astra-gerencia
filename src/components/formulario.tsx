@@ -125,3 +125,24 @@ export function BotonConfirmar({
     </form>
   );
 }
+
+/** Botón de un clic que ejecuta una acción del servidor y muestra el resultado. */
+export function BotonAccion({
+  accion,
+  children,
+  variante = "primario",
+  className = "",
+}: {
+  accion: () => Promise<Estado>;
+  children: ReactNode;
+  variante?: "primario" | "secundario" | "peligro";
+  className?: string;
+}) {
+  const [estado, despachar] = useActionState(async () => accion(), {} as Estado);
+  return (
+    <form action={despachar} className={className}>
+      <Boton variante={variante}>{children}</Boton>
+      <Mensaje estado={estado} />
+    </form>
+  );
+}
