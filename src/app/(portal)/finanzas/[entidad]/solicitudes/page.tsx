@@ -1,9 +1,10 @@
+import { EditarSolicitud } from "@/components/finanzas/editar-solicitud";
 import { TarjetaSolicitud } from "@/components/finanzas/tarjeta-solicitud";
 import { Cifra, SeccionFin } from "@/components/finanzas/ui";
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
 import { campo, etiqueta } from "@/components/ui";
 import { cancelarSolicitud, pagarSolicitud, reabrirSolicitud, revisarSolicitud } from "@/lib/acciones/finanzas";
-import { ENTIDADES, FACTURAS, METODOS, SELECT_SOLICITUD, bs, categoriasDe, entidad, entidadDeRuta, obtenerFinanzas, suma, type Solicitud } from "@/lib/finanzas";
+import { ENTIDADES, FACTURAS, METODOS, SELECT_SOLICITUD, bs, categoriasDe, entidad, entidadDeRuta, eventosParaElegir, obtenerFinanzas, suma, type Solicitud } from "@/lib/finanzas";
 import { hoy } from "@/lib/formato";
 
 /** Finanzas · Solicitudes de fondos que paga una entidad. */
@@ -13,10 +14,14 @@ export default async function SolicitudesFinanzasPage({ params }: { params: Prom
   const categoriasGasto = categoriasDe(caja, "gasto");
   const { supabase, jefe } = await obtenerFinanzas();
   const dia = hoy();
-  const [{ data: abiertas }, { data: historial }] = await Promise.all([
+  const [{ data: abiertas }, { data: historial }, { data: areasData }, eventos] = await Promise.all([
     supabase.from("fin_solicitudes").select(SELECT_SOLICITUD).eq("caja", caja).in("estado", ["pendiente", "aprobada"]).order("creado_en"),
     supabase.from("fin_solicitudes").select(SELECT_SOLICITUD).eq("caja", caja).in("estado", ["rechazada", "pagada"]).order("creado_en", { ascending: false }).limit(30),
+    // Para editar (solo el jefe de Finanzas o el admin).
+    jefe ? supabase.from("areas").select("id, nombre").order("nombre") : Promise.resolve({ data: null }),
+    jefe ? eventosParaElegir(supabase) : Promise.resolve([]),
   ]);
+  const areas = areasData ?? [];
   const lista = (abiertas ?? []) as unknown as Solicitud[];
   const porRevisar = lista.filter((s) => s.estado === "pendiente");
   const porPagar = lista.filter((s) => s.estado === "aprobada");
@@ -61,6 +66,7 @@ export default async function SolicitudesFinanzasPage({ params }: { params: Prom
                   </div>
                 </Formulario>
               )}
+              {jefe && <EditarSolicitud s={s} areas={areas} eventos={eventos} />}
             </TarjetaSolicitud>
           ))}
         </ul>
@@ -113,6 +119,7 @@ export default async function SolicitudesFinanzasPage({ params }: { params: Prom
                   </BotonConfirmar>
                 </div>
               )}
+              {jefe && <EditarSolicitud s={s} areas={areas} eventos={eventos} />}
             </TarjetaSolicitud>
           ))}
         </ul>
@@ -134,6 +141,7 @@ export default async function SolicitudesFinanzasPage({ params }: { params: Prom
                   </BotonConfirmar>
                 </div>
               )}
+              {jefe && <EditarSolicitud s={s} areas={areas} eventos={eventos} />}
             </TarjetaSolicitud>
           ))}
         </ul>

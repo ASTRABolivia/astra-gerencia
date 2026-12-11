@@ -362,6 +362,68 @@ export async function pagarSolicitud(id: string, _: Estado, fd: FormData): Promi
   return { ok: `Pagada. El gasto quedó registrado en ${entidad(caja).texto}.` };
 }
 
+/**
+ * El jefe de Finanzas o el admin corrige cualquier solicitud, también las del historial.
+ * Si ya está pagada, el gasto que generó se corrige igual (monto, concepto, área, evento, entidad, factura).
+ */
+export async function editarSolicitud(id: string, _: Estado, fd: FormData): Promise<Estado> {
+  const { supabase, jefe } = await obtenerFinanzas();
+  if (!jefe) return { error: "Solo el jefe de Finanzas o el admin pueden editar solicitudes." };
+  const { data: antes } = await supabase.from("fin_solicitudes").select("id, estado").eq("id", id).maybeSingle();
+  if (!antes) return { error: "Solicitud no encontrada." };
+
+  const area = opcional(fd, "area_id");
+  const datos = {
+    caja: cajaDe(fd),
+    tipo: texto(fd, "tipo"),
+    concepto: texto(fd, "concepto").slice(0, 160),
+    detalle: opcional(fd, "detalle"),
+    monto: monto(fd, "monto"),
+    area_id: area,
+    factura: texto(fd, "factura"),
+    fecha_necesaria: opcional(fd, "fecha_necesaria"),
+    comentario: opcional(fd, "comentario")?.slice(0, 300) ?? null,
+  };
+  if (!datos.caja) return { error: "Elige la entidad que paga." };
+  if (!valido(TIPOS_SOLICITUD, datos.tipo)) return { error: "Elige el tipo de solicitud." };
+  if (datos.concepto.length < 2) return { error: "Escribe para qué es el dinero." };
+  if (!(datos.monto > 0)) return { error: "Escribe el monto en Bs." };
+  if (!valido(FACTURAS, datos.factura)) return { error: "Indica si hay factura o no." };
+  if (datos.fecha_necesaria && !FECHA.test(datos.fecha_necesaria)) return { error: "Fecha no válida." };
+  if (area && !ID.test(area)) return { error: "Área no válida." };
+  if (antes.estado === "rechazada" && !datos.comentario) return { error: "Una solicitud rechazada necesita el comentario del porqué." };
+  const ev = await leerEvento(supabase, fd);
+  if ("error" in ev) return { error: ev.error };
+
+  const { data, error } = await supabase.from("fin_solicitudes").update({ ...datos, ...ev }).eq("id", id).select("id");
+  if (error || !data?.length) return { error: "No se pudo guardar la solicitud." };
+
+  if (antes.estado === "pagada") {
+    const { data: gasto } = await supabase.from("fin_movimientos").select("categoria").eq("solicitud_id", id).maybeSingle();
+    // Si cambia la entidad y la categoría no existe en la nueva, queda en "Otro" (o la primera de la lista).
+    const lista = categoriasDe(datos.caja, "gasto");
+    const categoria = gasto && !valido(lista, gasto.categoria) ? (lista.find((c) => c.valor === "otro") ?? lista[0]).valor : undefined;
+    const { error: e2 } = await supabase
+      .from("fin_movimientos")
+      .update({
+        caja: datos.caja,
+        monto: datos.monto,
+        concepto: datos.concepto,
+        area_id: datos.area_id,
+        factura: datos.factura,
+        evento_id: ev.evento_id,
+        ...(categoria ? { categoria } : {}),
+      })
+      .eq("solicitud_id", id);
+    if (e2) {
+      refrescar();
+      return { error: "Se guardó la solicitud, pero no se pudo corregir su gasto en Ingresos y gastos. Corrígelo ahí." };
+    }
+  }
+  refrescar();
+  return { ok: antes.estado === "pagada" ? "Solicitud corregida, y también su gasto en Ingresos y gastos." : "Solicitud guardada." };
+}
+
 /** Volver a "por revisar" (jefe de Finanzas). */
 export async function reabrirSolicitud(id: string): Promise<Estado> {
   const { supabase } = await obtenerFinanzas();
