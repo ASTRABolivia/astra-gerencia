@@ -8,11 +8,11 @@ import type { Prioridad } from "./tipos";
  * Variables en Vercel:
  *   GMAIL_USUARIO     correo de Gmail que envía (ej. astrabolivia@gmail.com)
  *   GMAIL_CLAVE_APP   "contraseña de aplicación" de Google (16 letras), tipo Secret
- *   URL_PORTAL        link que va en el correo (por defecto, el de Vercel)
+ *   URL_PORTAL        link que va en el correo (por defecto, astrabolivia.org/gerencia)
  * Si faltan GMAIL_USUARIO o GMAIL_CLAVE_APP, no se envía nada y el portal sigue funcionando.
  */
 
-const URL_PORTAL = (process.env.URL_PORTAL || "https://astra-gerencia-r193.vercel.app/gerencia").replace(/\/$/, "");
+const URL_PORTAL = (process.env.URL_PORTAL || "https://astrabolivia.org/gerencia").replace(/\/$/, "");
 
 const escapar = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
