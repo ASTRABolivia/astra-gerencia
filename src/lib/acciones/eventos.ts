@@ -1,8 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { TIPOS_EVENTO, esDe } from "../marketing-opciones";
+import { after } from "next/server";
+import { avisarEventoNuevo } from "../correo";
+import { nombreDe } from "../formato";
+import { TIPOS_EVENTO, esDe, op } from "../marketing-opciones";
 import { obtenerSesion } from "../sesion";
+import { crearClienteAdmin } from "../supabase/server";
 import type { Estado } from "../tipos";
 
 /*
@@ -38,8 +42,32 @@ export async function crearEvento(_: Estado, fd: FormData): Promise<Estado> {
   if ("error" in r) return { error: r.error };
   const { error } = await supabase.from("eventos").insert({ ...r.datos, area_id: areaId, creado_por: perfil.id });
   if (error) return { error: "No se pudo guardar. Solo puedes cargar eventos de tus áreas." };
+
+  // Todo el equipo se entera: un correo a cada persona activa (menos a quien lo cargó).
+  const datos = r.datos;
+  const quien = nombreDe(perfil);
+  after(async () => {
+    try {
+      const admin = crearClienteAdmin();
+      const [{ data: personas }, { data: area }] = await Promise.all([
+        admin.from("perfiles").select("id, email, nombre").eq("activo", true).neq("id", perfil.id),
+        admin.from("areas").select("nombre").eq("id", areaId).maybeSingle(),
+      ]);
+      const para = (personas ?? []).filter((p) => p.email).map((p) => ({ email: p.email as string, nombre: nombreDe(p) }));
+      if (!para.length) return;
+      await avisarEventoNuevo({
+        para,
+        cargadoPor: quien,
+        evento: { ...datos, tipo: op(TIPOS_EVENTO, datos.tipo).texto, area: area?.nombre ?? "—" },
+        ruta: "/#eventos",
+      });
+    } catch (e) {
+      console.error("[correo] Error avisando el evento:", e);
+    }
+  });
+
   revalidatePath("/", "layout");
-  return { ok: `Evento “${r.datos.titulo}” cargado. Marketing ya lo puede ver.` };
+  return { ok: `Evento “${r.datos.titulo}” cargado. Le avisamos por correo a todo el equipo.` };
 }
 
 export async function editarEvento(id: string, _: Estado, fd: FormData): Promise<Estado> {

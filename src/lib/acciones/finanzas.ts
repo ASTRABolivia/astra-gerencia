@@ -424,6 +424,25 @@ export async function editarSolicitud(id: string, _: Estado, fd: FormData): Prom
   return { ok: antes.estado === "pagada" ? "Solicitud corregida, y también su gasto en Ingresos y gastos." : "Solicitud guardada." };
 }
 
+/**
+ * El jefe de Finanzas o el admin borra una solicitud en cualquier estado (también del historial).
+ * Si estaba pagada y se marca "borrar_gasto", también se borra su gasto en Ingresos y gastos.
+ */
+export async function borrarSolicitud(id: string, _: Estado, fd: FormData): Promise<Estado> {
+  const { supabase, jefe } = await obtenerFinanzas();
+  if (!jefe) return { error: "Solo el jefe de Finanzas o el admin pueden borrar solicitudes." };
+  const { data: s } = await supabase.from("fin_solicitudes").select("estado").eq("id", id).maybeSingle();
+  if (!s) return { error: "Solicitud no encontrada." };
+  if (s.estado === "pagada" && texto(fd, "borrar_gasto") === "si") {
+    const { error: e1 } = await supabase.from("fin_movimientos").delete().eq("solicitud_id", id);
+    if (e1) return { error: "No se pudo borrar el gasto de la solicitud." };
+  }
+  const { data } = await supabase.from("fin_solicitudes").delete().eq("id", id).select("id");
+  if (!data?.length) return { error: "No se pudo borrar la solicitud." };
+  refrescar();
+  return { ok: "Solicitud borrada." };
+}
+
 /** Volver a "por revisar" (jefe de Finanzas). */
 export async function reabrirSolicitud(id: string): Promise<Estado> {
   const { supabase } = await obtenerFinanzas();

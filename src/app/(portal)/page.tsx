@@ -4,7 +4,7 @@ import { esAdmin, estaVencida, hoy, nombreDe, puedeCrearTareas, sumarDias } from
 import { obtenerSesion } from "@/lib/sesion";
 import { SELECT_TAREA, type Tarea } from "@/lib/tipos";
 import { Chip, ChipPilar, textoFormato } from "@/components/marketing/ui";
-import { ESTADOS_PIEZA, SELECT_PIEZA, op, type Pieza } from "@/lib/marketing-opciones";
+import { ESTADOS_PIEZA, SELECT_PIEZA, TIPOS_EVENTO, op, type Pieza } from "@/lib/marketing-opciones";
 import { fecha } from "@/lib/formato";
 
 export default async function InicioPage() {
@@ -16,11 +16,14 @@ export default async function InicioPage() {
   const tareas = (data ?? []) as unknown as Tarea[];
 
   // Marketing: mis publicaciones, lo que espera visto bueno y mis guiones (RLS deja ver solo si corresponde).
-  const [{ data: misPiezas }, { data: porAprobar }, { data: guiones }] = await Promise.all([
+  const [{ data: misPiezas }, { data: porAprobar }, { data: guiones }, { data: eventosData }] = await Promise.all([
     supabase.from("mkt_piezas").select(SELECT_PIEZA).eq("responsable_id", perfil.id).neq("estado", "publicado").order("fecha", { ascending: true, nullsFirst: false }),
     supabase.from("mkt_piezas").select("id").eq("estado", "revision"),
     supabase.from("mkt_grabacion_videos").select("id, titulo, estado_guion, grabacion:mkt_grabaciones!inner(id, fecha, productor_id)").in("estado_guion", ["pendiente", "cambios", "revision"]),
+    // Próximos eventos de toda ASTRA (todo el equipo los ve).
+    supabase.from("eventos").select("id, titulo, tipo, fecha, fecha_fin, hora, lugar, area:areas(nombre)").or(`fecha.gte.${hoy()},fecha_fin.gte.${hoy()}`).order("fecha").limit(8),
   ]);
+  const proximos = (eventosData ?? []) as unknown as { id: string; titulo: string; tipo: string; fecha: string; fecha_fin: string | null; hora: string | null; lugar: string | null; area: { nombre: string } | null }[];
   const piezas = (misPiezas ?? []) as unknown as Pieza[];
   const jefeMkt = perfil.rol === "admin" || perfil.areas.some((a) => a.rol_area === "jefe" && a.area?.clave === "marketing");
   const listaGuiones = (guiones ?? []) as unknown as { id: string; titulo: string; estado_guion: string; grabacion: { id: string; fecha: string; productor_id: string | null } }[];
@@ -152,6 +155,25 @@ export default async function InicioPage() {
                   <p className="mt-1 font-semibold text-noche">{g.titulo}</p>
                   <p className="mt-2"><Chip clase={g.estado_guion === "cambios" ? "bg-amber-100 text-amber-800" : "bg-[#eef0f5] text-noche"}>{g.estado_guion === "cambios" ? "Con cambios" : "Por escribir"}</Chip></p>
                 </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {proximos.length > 0 && (
+        <section id="eventos" className="mb-10 scroll-mt-6">
+          <Seccion className="mb-4">Próximos eventos de ASTRA</Seccion>
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {proximos.map((e) => (
+              <li key={e.id} className="rounded-2xl bg-white p-4 ring-1 ring-linea">
+                <p className="text-xs font-bold uppercase tracking-wide text-rojo">
+                  {fecha(e.fecha)}{e.fecha_fin && e.fecha_fin !== e.fecha ? ` – ${fecha(e.fecha_fin)}` : ""}{e.hora ? ` · ${e.hora.slice(0, 5)}` : ""}
+                </p>
+                <p className="mt-1 font-semibold leading-snug text-noche">{e.titulo}</p>
+                <p className="mt-1 text-xs text-gris">
+                  {op(TIPOS_EVENTO, e.tipo).texto} · {e.area?.nombre ?? "—"}{e.lugar ? ` · ${e.lugar}` : ""}
+                </p>
               </li>
             ))}
           </ul>

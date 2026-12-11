@@ -1,7 +1,7 @@
 import { CampoEvento } from "@/components/finanzas/campo-evento";
 import { Boton, Formulario } from "@/components/formulario";
 import { campo, etiqueta } from "@/components/ui";
-import { editarSolicitud } from "@/lib/acciones/finanzas";
+import { borrarSolicitud, editarSolicitud } from "@/lib/acciones/finanzas";
 import { ENTIDADES, FACTURAS, TIPOS_SOLICITUD, type EventoFin, type Solicitud } from "@/lib/finanzas-opciones";
 
 /** Formulario plegable para que el jefe de Finanzas o el admin corrijan una solicitud (en cualquier estado). */
@@ -66,6 +66,26 @@ export function EditarSolicitud({ s, areas, eventos }: { s: Solicitud; areas: { 
           <Boton>Guardar cambios</Boton>
         </div>
       </Formulario>
+
+      <details className="mt-4 rounded-xl bg-[#fbeeed] px-4 py-3 ring-1 ring-[#ecc7c3]">
+        <summary className="cursor-pointer text-sm font-semibold text-rojo">🗑 Borrar solicitud</summary>
+        <Formulario accion={borrarSolicitud.bind(null, s.id)} className="mt-3 space-y-3">
+          <p className="text-xs text-noche">Se borra del portal para siempre (también del historial). No se puede deshacer.</p>
+          {s.estado === "pagada" && (
+            <label className="flex cursor-pointer items-start gap-2 text-xs text-noche">
+              <input type="checkbox" name="borrar_gasto" value="si" className="mt-0.5 size-4 accent-[#b5403a]" />
+              <span>
+                <b>Borrar también su gasto</b> en Ingresos y gastos (Bs {Number(s.monto).toFixed(2).replace(".", ",")}). Si no lo marcas, el gasto se queda: el dinero sí salió.
+              </span>
+            </label>
+          )}
+          <label className="flex cursor-pointer items-start gap-2 text-xs text-noche">
+            <input type="checkbox" required className="mt-0.5 size-4 accent-[#b5403a]" />
+            <span>Sí, quiero borrar “{s.concepto}”.</span>
+          </label>
+          <button className="rounded-full bg-rojo px-5 py-2 text-sm font-semibold text-white hover:opacity-90">Borrar definitivamente</button>
+        </Formulario>
+      </details>
     </details>
   );
 }

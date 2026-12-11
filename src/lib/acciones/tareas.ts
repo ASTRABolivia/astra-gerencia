@@ -5,6 +5,8 @@ import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { obtenerSesion } from "../sesion";
 import { avisarTareaAsignada } from "../correo";
+import { registrarRecibido } from "../recibido";
+import { rutaRecibido } from "../enlace-recibido";
 import { crearClienteAdmin } from "../supabase/server";
 import { ESTADOS, PRIORIDADES, nombreDe, puedeGestionar } from "../formato";
 import { FASES } from "../contexto-tarea";
@@ -65,6 +67,7 @@ function avisarAsignacion(tareaId: string, responsableId: string | null, quien: 
         asignadoPor: nombreDe(quien),
         grado,
         tarea: { ...tarea, area: area?.nombre ?? null },
+        rutaRecibido: rutaRecibido(tareaId, responsableId, quien.id),
       });
     } catch (e) {
       console.error("[correo] Error preparando el aviso:", e);
@@ -124,6 +127,15 @@ export async function editarTarea(id: string, _: Estado, fd: FormData): Promise<
 
   revalidatePath("/", "layout");
   return { ok: "Cambios guardados." };
+}
+
+/** Botón "Marcar como recibida" dentro del portal. */
+export async function marcarRecibida(tareaId: string): Promise<Estado> {
+  const { perfil } = await obtenerSesion();
+  const r = await registrarRecibido(tareaId, perfil.id, null);
+  if (r === "error") return { error: "No se pudo marcar. Solo quien tiene asignada la tarea la puede marcar." };
+  revalidatePath(`/tareas/${tareaId}`);
+  return { ok: r === "ya" ? "Ya la habías marcado como recibida." : "Listo: avisamos a quien te la asignó." };
 }
 
 export async function actualizarAvance(id: string, _: Estado, fd: FormData): Promise<Estado> {

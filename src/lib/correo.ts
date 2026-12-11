@@ -1,6 +1,6 @@
 import "server-only";
 import nodemailer from "nodemailer";
-import { fecha, textoPrioridad } from "./formato";
+import { fecha, fechaHora, textoPrioridad } from "./formato";
 import type { Prioridad } from "./tipos";
 
 /*
@@ -30,6 +30,8 @@ type Correo = {
   descripcion?: string | null;
   filas: [string, string][];
   boton: { texto: string; ruta: string };
+  /** Segundo botón, más discreto (ej.: "Ver la tarea"). */
+  botonSecundario?: { texto: string; ruta: string };
 };
 
 /** Arma y envía un correo con la identidad del portal. Nunca lanza errores. */
@@ -68,6 +70,7 @@ async function enviar(c: Correo): Promise<void> {
         .join("")}
     </table>
     <a href="${link}" style="display:inline-block;background:#000422;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 24px;border-radius:999px">${escapar(c.boton.texto)}</a>
+    ${c.botonSecundario ? `<a href="${URL_PORTAL}${c.botonSecundario.ruta}" style="display:inline-block;margin-left:8px;color:#000422;text-decoration:none;font-weight:700;font-size:15px;padding:11px 22px;border-radius:999px;border:1px solid #c9ccd9">${escapar(c.botonSecundario.texto)}</a>` : ""}
   </td></tr>
   <tr><td style="padding:16px 28px;border-top:1px solid #e4e6ee;font-size:12px;color:#5d6178">
     Este es un aviso automático del portal interno de ASTRA Bolivia. No respondas a este correo.
@@ -87,6 +90,7 @@ async function enviar(c: Correo): Promise<void> {
     ...c.filas.map(([k, v]) => `${k}: ${v}`),
     "",
     `${c.boton.texto}: ${link}`,
+    ...(c.botonSecundario ? [`${c.botonSecundario.texto}: ${URL_PORTAL}${c.botonSecundario.ruta}`] : []),
   ].join("\n");
 
   try {
@@ -120,6 +124,8 @@ type AvisoTarea = {
     fecha_entrega: string | null;
     prioridad: Prioridad;
   };
+  /** Ruta firmada para confirmar que la recibió (avisa a quien la asignó). */
+  rutaRecibido?: string;
 };
 
 export async function avisarTareaAsignada(aviso: AvisoTarea): Promise<void> {
@@ -139,8 +145,57 @@ export async function avisarTareaAsignada(aviso: AvisoTarea): Promise<void> {
       ["Prioridad", textoPrioridad(tarea.prioridad).texto],
       ["Asignada por", aviso.asignadoPor],
     ],
-    boton: { texto: "Ver la tarea", ruta: `/tareas/${tarea.id}` },
+    ...(aviso.rutaRecibido
+      ? { boton: { texto: "✓ Marcar como recibida", ruta: aviso.rutaRecibido }, botonSecundario: { texto: "Ver la tarea", ruta: `/tareas/${tarea.id}` } }
+      : { boton: { texto: "Ver la tarea", ruta: `/tareas/${tarea.id}` } }),
   });
+}
+
+/** A quien asignó la tarea: la persona confirmó que la recibió. */
+export async function avisarTareaRecibida(aviso: { para: string; nombre: string; quien: string; tarea: { id: string; titulo: string; area: string | null } }): Promise<void> {
+  await enviar({
+    para: aviso.para,
+    asunto: `✓ ${aviso.quien} recibió la tarea: ${aviso.tarea.titulo}`,
+    nombre: aviso.nombre,
+    intro: `**${aviso.quien}** confirmó que recibió la tarea y leyó el aviso.`,
+    titulo: aviso.tarea.titulo,
+    filas: [
+      ["Área", aviso.tarea.area ?? "—"],
+      ["Recibida", fechaHora(new Date().toISOString())],
+    ],
+    boton: { texto: "Ver la tarea", ruta: `/tareas/${aviso.tarea.id}` },
+  });
+}
+
+// ---------- Eventos ----------
+
+/** A todo el equipo: se cargó un evento nuevo en ASTRA. Un correo por persona. */
+export async function avisarEventoNuevo(aviso: {
+  para: { email: string; nombre: string }[];
+  cargadoPor: string;
+  evento: { titulo: string; tipo: string; area: string; fecha: string; fecha_fin: string | null; hora: string | null; lugar: string | null; descripcion: string | null };
+  ruta: string;
+}): Promise<void> {
+  const e = aviso.evento;
+  const cuando = e.fecha_fin && e.fecha_fin !== e.fecha ? `${fecha(e.fecha)} al ${fecha(e.fecha_fin)}` : fecha(e.fecha);
+  for (const p of aviso.para) {
+    await enviar({
+      para: p.email,
+      asunto: `Nuevo evento en ASTRA: ${e.titulo} (${fecha(e.fecha)})`,
+      nombre: p.nombre,
+      intro: `Hay un **nuevo evento** en ASTRA. Para que todo el equipo esté al tanto.`,
+      titulo: e.titulo,
+      descripcion: e.descripcion,
+      filas: [
+        ["Cuándo", e.hora ? `${cuando} · ${e.hora.slice(0, 5)}` : cuando],
+        ...(e.lugar ? ([["Dónde", e.lugar]] as [string, string][]) : []),
+        ["Tipo", e.tipo],
+        ["Área", e.area],
+        ["Lo cargó", aviso.cargadoPor],
+      ],
+      boton: { texto: "Ver en el portal", ruta: aviso.ruta },
+    });
+  }
 }
 
 // ---------- Solicitudes de fondos ----------

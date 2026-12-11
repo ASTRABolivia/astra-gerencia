@@ -4,7 +4,7 @@ import { CamposTarea } from "@/components/campos-tarea";
 import { Participantes } from "@/components/participantes";
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
 import { Avatar, Barra, FechaEntrega, InsigniaEstado, InsigniaPrioridad, Tarjeta, campo, etiqueta } from "@/components/ui";
-import { actualizarAvance, agregarNota, borrarNota, borrarTarea, editarTarea } from "@/lib/acciones/tareas";
+import { actualizarAvance, agregarNota, borrarNota, borrarTarea, editarTarea, marcarRecibida } from "@/lib/acciones/tareas";
 import { ESTADOS, fecha, fechaHora, nombreDe, puedeGestionar } from "@/lib/formato";
 import { textoFase, textoTipoIniciativa } from "@/lib/contexto-tarea";
 import { personasConAreas } from "@/lib/personas";
@@ -23,13 +23,21 @@ export default async function TareaPage({ params }: { params: Promise<{ id: stri
   const gestiona = puedeGestionar(perfil, tarea);
   const esResponsable = tarea.responsable_id === perfil.id || !!tarea.participantes?.some((p) => p.perfil_id === perfil.id);
 
-  const [{ data: notasData }, { data: areas }, personas, { data: proyectos }, { data: iniciativas }] = await Promise.all([
+  const [{ data: notasData }, { data: areas }, personas, { data: proyectos }, { data: iniciativas }, { data: recibidosData }] = await Promise.all([
     supabase.from("notas").select("id, tarea_id, autor_id, texto, creado_en, autor:perfiles(id, nombre, email)").eq("tarea_id", id).order("creado_en"),
     gestiona ? supabase.from("areas").select("id, nombre, clave").order("nombre") : Promise.resolve({ data: [] }),
     gestiona ? personasConAreas(supabase) : Promise.resolve([]),
     supabase.from("arl_proyectos").select("id, nombre").order("nombre"),
     gestiona ? supabase.from("iniciativas").select("id, nombre, tipo, area_id").order("nombre") : Promise.resolve({ data: [] }),
+    supabase.from("tarea_recibidos").select("perfil_id, recibido_en").eq("tarea_id", id),
   ]);
+  // Quién confirmó que recibió la tarea (responsable y participantes).
+  const recibidos = new Map((recibidosData ?? []).map((r) => [r.perfil_id as string, r.recibido_en as string]));
+  const equipo = [
+    ...(tarea.responsable ? [{ id: tarea.responsable.id, persona: tarea.responsable }] : []),
+    ...(tarea.participantes ?? []).filter((p) => p.perfil_id !== tarea.responsable_id).map((p) => ({ id: p.perfil_id, persona: p.persona })),
+  ];
+  const yoRecibi = recibidos.has(perfil.id);
   const proyecto = (proyectos ?? []).find((p) => p.id === tarea.proyecto_id);
   const notas = (notasData ?? []) as unknown as Nota[];
 
@@ -44,6 +52,24 @@ export default async function TareaPage({ params }: { params: Promise<{ id: stri
     { k: "Entrega", v: <FechaEntrega tarea={tarea} /> },
     { k: "Prioridad", v: <InsigniaPrioridad prioridad={tarea.prioridad} /> },
     { k: "Creada por", v: `${nombreDe(tarea.creador)} · ${fecha(tarea.creado_en)}` },
+    ...(equipo.length
+      ? [{
+          k: "Recibida",
+          v: (
+            <ul className="space-y-0.5">
+              {equipo.map((e) => (
+                <li key={e.id}>
+                  {recibidos.has(e.id) ? (
+                    <span className="text-emerald-700">✓ {nombreDe(e.persona)} · {fechaHora(recibidos.get(e.id)!)}</span>
+                  ) : (
+                    <span className="text-gris">… {nombreDe(e.persona)}: aún no confirma</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ),
+        }]
+      : []),
   ];
 
   return (
@@ -57,6 +83,11 @@ export default async function TareaPage({ params }: { params: Promise<{ id: stri
             <span className="text-xs text-gris">Actualizada {fechaHora(tarea.actualizado_en)}</span>
           </div>
         </div>
+        {esResponsable && !yoRecibi && (
+          <Formulario accion={marcarRecibida.bind(null, tarea.id)}>
+            <Boton>✓ Marcar como recibida</Boton>
+          </Formulario>
+        )}
         {gestiona && (
           <BotonConfirmar accion={borrarTarea.bind(null, tarea.id)} pregunta="¿Borrar esta tarea y todas sus notas? No se puede deshacer.">
             Borrar tarea
