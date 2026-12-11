@@ -32,6 +32,7 @@ export default async function PortalLayout({ children }: { children: React.React
     ...(puedeCrearTareas(perfil) ? [{ href: "/tareas/nueva", texto: "Nueva tarea" }] : []),
     { href: "/areas", texto: "Áreas" },
     { href: "/solicitudes", texto: "Solicitar fondos" },
+    { href: "/inventario", texto: "Inventario" },
     ...(esAdmin(perfil) ? [{ href: "/equipo", texto: "Equipo" }] : []),
   ];
 

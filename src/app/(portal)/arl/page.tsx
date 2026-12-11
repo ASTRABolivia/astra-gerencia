@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Cifra, Etiqueta, botonArl } from "@/components/arl/ui";
 import { PresupuestoArea } from "@/components/finanzas/presupuesto-area";
 import { Avatar } from "@/components/ui";
-import { ESTADOS_PROYECTO, FASES, LINEAS, SELECT_PROYECTO, obtenerArl, opcion, stockBajo, type Proyecto } from "@/lib/arl";
+import { ESTADOS_PROYECTO, FASES, LINEAS, SELECT_PROYECTO, obtenerArl, opcion, type Proyecto } from "@/lib/arl";
+import { estadoStock, obtenerProductos } from "@/lib/inventario";
 import { hoy, nombreDe } from "@/lib/formato";
 
 /** ARL · Proyectos principales (cada uno organiza sus tareas por las 5 etapas). */
@@ -19,12 +20,13 @@ export default async function ArlProyectosPage({ searchParams }: { searchParams:
     supabase.from("arl_componentes").select("proyecto_id, estado"),
     supabase.from("tareas").select("proyecto_id, estado").not("proyecto_id", "is", null),
     supabase.from("arl_pruebas").select("id", { count: "exact", head: true }).gte("fecha", inicioMes),
-    supabase.from("arl_materiales").select("cantidad, minimo"),
+    // El inventario de ARL ahora vive en el inventario general (productos del área ARL).
+    obtenerProductos(supabase).then((lista) => ({ data: lista.filter((p) => p.area_id === arl.id) })),
   ]);
   const proyectos = (proyectosData ?? []) as unknown as Proyecto[];
   const enCurso = proyectos.filter((p) => p.estado !== "terminado");
   const terminados = proyectos.filter((p) => p.estado === "terminado");
-  const porReponer = (materiales ?? []).filter(stockBajo).length;
+  const porReponer = (materiales ?? []).filter((p) => p.stock_minimo > 0 && estadoStock(p).nivel > 0).length;
 
   const resumen = (id: string) => {
     const comp = (componentes ?? []).filter((c) => c.proyecto_id === id);

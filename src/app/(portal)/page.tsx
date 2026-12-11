@@ -6,6 +6,7 @@ import { SELECT_TAREA, type Tarea } from "@/lib/tipos";
 import { Chip, ChipPilar, textoFormato } from "@/components/marketing/ui";
 import { ESTADOS_PIEZA, SELECT_PIEZA, TIPOS_EVENTO, op, type Pieza } from "@/lib/marketing-opciones";
 import { fecha } from "@/lib/formato";
+import { controla, controlaAlgo } from "@/lib/inventario";
 
 export default async function InicioPage() {
   const { supabase, perfil } = await obtenerSesion();
@@ -16,13 +17,16 @@ export default async function InicioPage() {
   const tareas = (data ?? []) as unknown as Tarea[];
 
   // Marketing: mis publicaciones, lo que espera visto bueno y mis guiones (RLS deja ver solo si corresponde).
-  const [{ data: misPiezas }, { data: porAprobar }, { data: guiones }, { data: eventosData }] = await Promise.all([
+  const [{ data: misPiezas }, { data: porAprobar }, { data: guiones }, { data: eventosData }, { data: pedidosInv }] = await Promise.all([
     supabase.from("mkt_piezas").select(SELECT_PIEZA).eq("responsable_id", perfil.id).neq("estado", "publicado").order("fecha", { ascending: true, nullsFirst: false }),
     supabase.from("mkt_piezas").select("id").eq("estado", "revision"),
     supabase.from("mkt_grabacion_videos").select("id, titulo, estado_guion, grabacion:mkt_grabaciones!inner(id, fecha, productor_id)").in("estado_guion", ["pendiente", "cambios", "revision"]),
     // Próximos eventos de toda ASTRA (todo el equipo los ve).
     supabase.from("eventos").select("id, titulo, tipo, fecha, fecha_fin, hora, lugar, area:areas(nombre)").or(`fecha.gte.${hoy()},fecha_fin.gte.${hoy()}`).order("fecha").limit(8),
+    // Inventario: pedidos que esperan a quien controla (jefes y admin).
+    controlaAlgo(perfil) ? supabase.from("inv_pedidos").select("area_id").in("estado", ["pendiente", "aprobado"]) : Promise.resolve({ data: [] }),
   ]);
+  const pedidosPorAtender = (pedidosInv ?? []).filter((p: { area_id: string | null }) => controla(perfil, p.area_id)).length;
   const proximos = (eventosData ?? []) as unknown as { id: string; titulo: string; tipo: string; fecha: string; fecha_fin: string | null; hora: string | null; lugar: string | null; area: { nombre: string } | null }[];
   const piezas = (misPiezas ?? []) as unknown as Pieza[];
   const jefeMkt = perfil.rol === "admin" || perfil.areas.some((a) => a.rol_area === "jefe" && a.area?.clave === "marketing");
@@ -159,6 +163,13 @@ export default async function InicioPage() {
             ))}
           </ul>
         </section>
+      )}
+
+      {pedidosPorAtender > 0 && (
+        <Link href="/inventario/control" className="mb-6 flex items-center justify-between gap-3 rounded-2xl bg-[#fbf0d9] px-5 py-4 text-sm text-[#7a5410] ring-1 ring-[#f0dcae] hover:ring-[#7a5410]">
+          <span><b>Inventario:</b> {pedidosPorAtender} pedido{pedidosPorAtender === 1 ? "" : "s"} esperan tu revisión o entrega.</span>
+          <span className="font-semibold">Ver →</span>
+        </Link>
       )}
 
       {proximos.length > 0 && (

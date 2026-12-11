@@ -278,3 +278,56 @@ export async function avisarMarketing(aviso: {
     await enviar({ ...aviso, para: p.email, nombre: p.nombre });
   }
 }
+
+// ---------- Inventario ----------
+
+type DatosPedidoInv = {
+  numero: number;
+  tipo: string;
+  nombre: string;
+  cantidad: string;
+  area: string | null;
+  motivo: string | null;
+  comentario: string | null;
+  evento: string | null;
+};
+
+/**
+ * Avisos de pedidos de inventario.
+ * nuevo → a quienes controlan esa área (o a los admins si es General).
+ * aprobado / rechazado / atendido → a quien hizo el pedido.
+ */
+export async function avisarPedidoInventario(aviso: {
+  para: { email: string; nombre: string }[];
+  aviso: "nuevo" | "aprobado" | "rechazado" | "atendido";
+  quien: string;
+  atendidoComo?: string;
+  pedido: DatosPedidoInv;
+}): Promise<void> {
+  const p = aviso.pedido;
+  const ref = `Pedido N.º ${p.numero}`;
+  const textos = {
+    nuevo: { asunto: `Pedido de inventario: ${p.tipo.toLowerCase()} ${p.nombre}`, intro: `**${aviso.quien}** hizo un pedido de inventario que te toca revisar.`, boton: "Revisar el pedido", ruta: "/inventario/control" },
+    aprobado: { asunto: `Tu pedido de inventario fue aprobado: ${p.nombre}`, intro: `**${aviso.quien}** aprobó tu pedido de inventario.`, boton: "Ver mis pedidos", ruta: "/inventario/pedidos" },
+    rechazado: { asunto: `Tu pedido de inventario no fue aprobado: ${p.nombre}`, intro: `**${aviso.quien}** no aprobó tu pedido de inventario.`, boton: "Ver mis pedidos", ruta: "/inventario/pedidos" },
+    atendido: { asunto: `Tu pedido de inventario está listo: ${p.nombre}`, intro: `Tu pedido de inventario quedó **${(aviso.atendidoComo ?? "listo").toLowerCase()}** (lo registró ${aviso.quien}).`, boton: "Ver mis pedidos", ruta: "/inventario/pedidos" },
+  }[aviso.aviso];
+  for (const persona of aviso.para) {
+    await enviar({
+      para: persona.email,
+      asunto: textos.asunto,
+      nombre: persona.nombre,
+      intro: textos.intro,
+      titulo: `${p.tipo}: ${p.nombre}`,
+      descripcion: p.motivo,
+      filas: [
+        ["Pedido", ref],
+        ["Cantidad", p.cantidad],
+        ["Área", p.area ?? "General"],
+        ...(p.evento ? ([["Evento", p.evento]] as [string, string][]) : []),
+        ...(p.comentario ? ([["Comentario", p.comentario]] as [string, string][]) : []),
+      ],
+      boton: { texto: textos.boton, ruta: textos.ruta },
+    });
+  }
+}
