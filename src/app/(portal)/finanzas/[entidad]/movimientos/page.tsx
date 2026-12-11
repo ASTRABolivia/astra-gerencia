@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PildoraEvento } from "@/components/finanzas/campo-evento";
 import { CamposMovimiento } from "@/components/finanzas/campos-movimiento";
 import { SelectorEnlaces, Segmentos } from "@/components/finanzas/filtros";
 import { FormularioGiro } from "@/components/finanzas/giro";
@@ -14,6 +15,7 @@ import {
   categoriaDe,
   entidad,
   entidadDeRuta,
+  eventosParaElegir,
   esGiro,
   finDeMes,
   nombreMes,
@@ -63,7 +65,7 @@ export default async function MovimientosPage({
   if (area === "general") consulta = consulta.is("area_id", null);
   else if (area) consulta = consulta.eq("area_id", area);
 
-  const [{ data }, { data: areasData }] = await Promise.all([consulta, supabase.from("areas").select("id, nombre").order("nombre")]);
+  const [{ data }, { data: areasData }, eventos] = await Promise.all([consulta, supabase.from("areas").select("id, nombre").order("nombre"), eventosParaElegir(supabase)]);
   const movimientos = (data ?? []) as unknown as Movimiento[];
   const areas = areasData ?? [];
   const reales = sinGiros(movimientos);
@@ -139,6 +141,7 @@ export default async function MovimientosPage({
                         <span>{opcion(METODOS, m.metodo).texto}</span>
                         {esGiro(m) ? <Pildora clase="bg-[#e3e6f3] text-noche">Giro interno</Pildora> : <Pildora clase={f.clase}>{f.texto}{m.nro_factura ? ` · N.º ${m.nro_factura}` : ""}</Pildora>}
                         {m.solicitud_id && <Pildora clase="bg-[#fbf0d9] text-[#7a5410]">Solicitud</Pildora>}
+                        <PildoraEvento evento={m.evento} />
                       </p>
                     </div>
                     <p className={`shrink-0 text-lg font-extrabold tabular-nums ${esGiro(m) ? "text-gris" : m.tipo === "ingreso" ? "text-emerald-700" : "text-rojo"}`}>
@@ -162,7 +165,7 @@ export default async function MovimientosPage({
                       <div className="mt-3 rounded-xl bg-fondo p-4">
                         {m.notas && <p className="mb-3 text-sm text-noche">{m.notas}</p>}
                         <Formulario accion={editarMovimiento.bind(null, m.id)}>
-                          <CamposMovimiento caja={caja} hoy={dia} areas={areas} m={m} />
+                          <CamposMovimiento caja={caja} hoy={dia} areas={areas} eventos={eventos} m={m} />
                           <div className="mt-4"><Boton variante="secundario" className="text-xs">Guardar</Boton></div>
                         </Formulario>
                         {jefe && (
@@ -185,7 +188,7 @@ export default async function MovimientosPage({
           <Tarjeta>
             <SeccionFin>Registrar en {e.texto}</SeccionFin>
             <Formulario accion={registrarMovimiento}>
-              <CamposMovimiento caja={caja} hoy={dia} areas={areas} />
+              <CamposMovimiento caja={caja} hoy={dia} areas={areas} eventos={eventos} />
               <Boton className="mt-5 w-full">Registrar</Boton>
             </Formulario>
             <p className="mt-4 text-xs leading-relaxed text-gris">

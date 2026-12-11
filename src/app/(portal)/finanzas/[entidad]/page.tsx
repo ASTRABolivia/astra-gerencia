@@ -14,6 +14,7 @@ import {
   entidadDeRuta,
   esGiro,
   finDeMes,
+  impuestosPorPagar,
   nombreMes,
   obtenerFinanzas,
   opcion,
@@ -61,6 +62,8 @@ export default async function ResumenEntidad({
   const cobrar = pendientes.filter((p) => p.tipo === "cobrar");
   const pagar = pendientes.filter((p) => p.tipo === "pagar");
   const vencidos = pendientes.filter((p) => p.fecha_limite && p.fecha_limite < dia);
+  const impuestos = impuestosPorPagar(pendientes);
+  const disponible = saldo - impuestos;
   const movimientos = (ultimos ?? []) as unknown as Movimiento[];
 
   const porCategoria = Object.entries(
@@ -76,7 +79,12 @@ export default async function ResumenEntidad({
       {caja === "oas" && <ReferenciaFesa supabase={supabase} jefe={jefe} anio={Number(dia.slice(0, 4))} periodoId={sp.periodo} />}
 
       <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Cifra tono="noche" valor={bs(saldo)} texto={`Saldo en caja ${e.texto}`} detalle="Ingresos menos gastos (con giros)" />
+        <Cifra
+          tono="noche"
+          valor={bs(disponible)}
+          texto={`Disponible en ${e.texto}`}
+          detalle={impuestos > 0 ? `Impuestos por pagar − ${bs(impuestos)} · en caja ${bs(saldo)}` : `Sin impuestos por pagar · en caja ${bs(saldo)}`}
+        />
         <Cifra tono="verde" valor={bs(ingresosMes)} texto={`Ingresos · ${nombreMes(mes)}`} />
         <Cifra tono="rojo" valor={bs(gastosMes)} texto={`Gastos · ${nombreMes(mes)}`} />
         <Cifra

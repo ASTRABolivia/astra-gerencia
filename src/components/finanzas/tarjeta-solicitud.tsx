@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PildoraEvento } from "@/components/finanzas/campo-evento";
 import { Pildora } from "@/components/finanzas/ui";
 import { ESTADOS_SOLICITUD, FACTURAS, TIPOS_SOLICITUD, bs, entidad, opcion, type Solicitud } from "@/lib/finanzas";
 import { fecha, nombreDe } from "@/lib/formato";
@@ -15,6 +16,7 @@ export function TarjetaSolicitud({ s, mostrarSolicitante = true, children }: { s
             {opcion(TIPOS_SOLICITUD, s.tipo).texto} · {s.area?.nombre ?? "General"} · Fondos de {entidad(s.caja).texto}
           </p>
           <p className="mt-1 text-lg font-bold leading-snug text-noche">{s.concepto}</p>
+          {s.evento && <p className="mt-1.5"><PildoraEvento evento={s.evento} /></p>}
         </div>
         <div className="text-right">
           <p className="text-xl font-extrabold tabular-nums text-noche">{bs(s.monto)}</p>

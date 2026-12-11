@@ -1,19 +1,22 @@
 "use client";
 
 import { useState } from "react";
+import { CampoEvento } from "@/components/finanzas/campo-evento";
 import { campo, etiqueta } from "@/components/ui";
-import { FACTURAS, METODOS, categoriasDe, entidad, type Caja, type Movimiento, type TipoMovimiento } from "@/lib/finanzas-opciones";
+import { FACTURAS, METODOS, categoriasDe, entidad, type Caja, type EventoFin, type Movimiento, type TipoMovimiento } from "@/lib/finanzas-opciones";
 
 /** Campos para registrar o editar un ingreso o gasto de una entidad (ASTRA, OAS o Patiño). */
 export function CamposMovimiento({
   caja,
   hoy,
   areas = [],
+  eventos = [],
   m,
 }: {
   caja: Caja;
   hoy: string;
   areas?: { id: string; nombre: string }[];
+  eventos?: EventoFin[];
   m?: Movimiento;
 }) {
   const [tipo, setTipo] = useState<TipoMovimiento>(m?.tipo ?? "gasto");
@@ -115,6 +118,7 @@ export function CamposMovimiento({
           <input id={id("nro")} name="nro_factura" maxLength={40} defaultValue={m?.nro_factura ?? ""} className={campo} placeholder="Ej.: 001234" />
         </label>
       )}
+      <CampoEvento id={id("evento")} eventos={eventos} valor={m?.evento_id} className="sm:col-span-2" ayuda="¿Este dinero entró o salió por un evento? Vincúlalo para saber a dónde fue." />
       <label htmlFor={id("notas")} className={`${etiqueta} sm:col-span-2`}>
         Notas
         <input id={id("notas")} name="notas" defaultValue={m?.notas ?? ""} className={campo} placeholder="Proveedor, detalle, quién pagó…" />

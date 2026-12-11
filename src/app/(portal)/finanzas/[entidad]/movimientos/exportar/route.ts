@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { estaEnArea } from "@/lib/formato";
-import { FACTURAS, METODOS, SELECT_MOVIMIENTO, categoriaDe, entidad, esCaja, esGiro, finDeMes, opcion, type Movimiento } from "@/lib/finanzas";
+import { FACTURAS, METODOS, SELECT_MOVIMIENTO, categoriaDe, entidad, esCaja, esGiro, finDeMes, opcion, textoEvento, type Movimiento } from "@/lib/finanzas";
 import { obtenerSesion } from "@/lib/sesion";
 
 /** Descarga los movimientos de un mes de una entidad en CSV, que se abre con Excel. */
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return /[";\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
   };
   const numero = (n: number) => Number(n).toFixed(2).replace(".", ",");
-  const encabezado = ["Fecha", "Entidad", "Tipo", "Concepto", "Categoría", "Área", "Ingreso (Bs)", "Gasto (Bs)", "Factura", "N.º factura", "Método", "Notas"];
+  const encabezado = ["Fecha", "Entidad", "Tipo", "Concepto", "Categoría", "Área", "Evento", "Ingreso (Bs)", "Gasto (Bs)", "Factura", "N.º factura", "Método", "Notas"];
   const lineas = filas.map((m) =>
     [
       m.fecha,
@@ -38,6 +38,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       m.concepto,
       categoriaDe(m.caja, m.tipo, m.categoria),
       m.area?.nombre ?? "General",
+      m.evento ? textoEvento(m.evento) : "",
       m.tipo === "ingreso" ? numero(m.monto) : "",
       m.tipo === "gasto" ? numero(m.monto) : "",
       opcion(FACTURAS, m.factura).texto,

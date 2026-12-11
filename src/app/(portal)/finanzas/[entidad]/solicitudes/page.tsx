@@ -81,7 +81,7 @@ export default async function SolicitudesFinanzasPage({ params }: { params: Prom
                   </label>
                   <label className={etiqueta}>
                     Categoría del gasto
-                    <select name="categoria" defaultValue={categoriasGasto[0].valor} className={campo}>
+                    <select name="categoria" defaultValue={s.tipo === "sueldo_mentor" && categoriasGasto.some((c) => c.valor === "personal") ? "personal" : categoriasGasto[0].valor} className={campo}>
                       {categoriasGasto.map((c) => <option key={c.valor} value={c.valor}>{c.texto}</option>)}
                     </select>
                   </label>

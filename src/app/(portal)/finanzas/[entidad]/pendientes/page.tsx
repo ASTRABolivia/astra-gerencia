@@ -1,8 +1,9 @@
-import { Cifra, Opciones, SeccionFin } from "@/components/finanzas/ui";
+import { CampoEvento, PildoraEvento } from "@/components/finanzas/campo-evento";
+import { Cifra, Opciones, Pildora, SeccionFin } from "@/components/finanzas/ui";
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
 import { Tarjeta, campo, etiqueta } from "@/components/ui";
-import { borrarPendiente, crearPendiente, resolverPendiente } from "@/lib/acciones/finanzas";
-import { FACTURAS, METODOS, SELECT_PENDIENTE, bs, categoriasDe, entidad, entidadDeRuta, obtenerFinanzas, suma, type Pendiente } from "@/lib/finanzas";
+import { borrarPendiente, crearPendiente, marcarImpuesto, resolverPendiente } from "@/lib/acciones/finanzas";
+import { FACTURAS, METODOS, SELECT_PENDIENTE, bs, categoriasDe, entidad, entidadDeRuta, eventosParaElegir, impuestosPorPagar, obtenerFinanzas, suma, type Pendiente } from "@/lib/finanzas";
 import { fecha, hoy } from "@/lib/formato";
 
 /** Finanzas · Lo que le deben y lo que debe una entidad. */
@@ -11,10 +12,11 @@ export default async function PendientesPage({ params }: { params: Promise<{ ent
   const e = entidad(caja);
   const { supabase, jefe } = await obtenerFinanzas();
   const dia = hoy();
-  const [{ data }, { data: hechos }, { data: areas }] = await Promise.all([
+  const [{ data }, { data: hechos }, { data: areas }, eventos] = await Promise.all([
     supabase.from("fin_pendientes").select(SELECT_PENDIENTE).eq("caja", caja).eq("estado", "pendiente").order("fecha_limite", { ascending: true, nullsFirst: false }),
     supabase.from("fin_pendientes").select(SELECT_PENDIENTE).eq("caja", caja).eq("estado", "hecho").order("resuelto_en", { ascending: false }).limit(20),
     supabase.from("areas").select("id, nombre").order("nombre"),
+    eventosParaElegir(supabase),
   ]);
   const pendientes = (data ?? []) as unknown as Pendiente[];
   const resueltos = (hechos ?? []) as unknown as Pendiente[];
@@ -34,8 +36,12 @@ export default async function PendientesPage({ params }: { params: Promise<{ ent
             <li key={p.id} className={`rounded-2xl bg-white p-4 ring-1 ${vencido(p) ? "ring-rojo" : "ring-linea"}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="font-semibold text-noche">{p.contraparte}</p>
+                  <p className="flex flex-wrap items-center gap-2 font-semibold text-noche">
+                    {p.contraparte}
+                    {p.impuesto && <Pildora clase="bg-[#fbf0d9] text-[#7a5410]">Impuesto</Pildora>}
+                  </p>
                   <p className="text-sm text-gris">{p.concepto}{p.area && ` · ${p.area.nombre}`}</p>
+                  {p.evento && <p className="mt-1"><PildoraEvento evento={p.evento} /></p>}
                   <p className={`mt-1 text-xs ${vencido(p) ? "font-bold text-rojo" : "text-gris"}`}>
                     {p.fecha_limite ? `${vencido(p) ? "Venció" : "Vence"} el ${fecha(p.fecha_limite)}` : "Sin fecha límite"}
                   </p>
@@ -76,13 +82,22 @@ export default async function PendientesPage({ params }: { params: Promise<{ ent
                     <Boton>{tipo === "cobrar" ? "Cobrado: registrar ingreso" : "Pagado: registrar gasto"}</Boton>
                   </div>
                 </Formulario>
-                {jefe && (
-                  <div className="mt-3">
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  {tipo === "pagar" && (
+                    <BotonConfirmar
+                      accion={marcarImpuesto.bind(null, p.id, !p.impuesto)}
+                      pregunta={p.impuesto ? "¿Quitar la marca de impuesto? Dejará de descontarse del saldo disponible." : "¿Marcar como impuesto? Se descontará del saldo disponible hasta que se pague."}
+                      variante="secundario"
+                    >
+                      {p.impuesto ? "No es impuesto" : "Es impuesto"}
+                    </BotonConfirmar>
+                  )}
+                  {jefe && (
                     <BotonConfirmar accion={borrarPendiente.bind(null, p.id)} pregunta={`¿Borrar "${p.concepto}" sin registrar el movimiento?`}>
                       Borrar
                     </BotonConfirmar>
-                  </div>
-                )}
+                  )}
+                </div>
               </details>
             </li>
           ))}
@@ -93,12 +108,13 @@ export default async function PendientesPage({ params }: { params: Promise<{ ent
 
   const porCobrar = pendientes.filter((p) => p.tipo === "cobrar");
   const porPagar = pendientes.filter((p) => p.tipo === "pagar");
+  const impuestos = impuestosPorPagar(pendientes);
 
   return (
     <>
       <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Cifra tono="verde" valor={bs(suma(porCobrar))} texto="Por cobrar" />
-        <Cifra tono="rojo" valor={bs(suma(porPagar))} texto="Por pagar" />
+        <Cifra tono="rojo" valor={bs(suma(porPagar))} texto="Por pagar" detalle={impuestos > 0 ? `Incluye ${bs(impuestos)} de impuestos` : undefined} />
         <Cifra tono="noche" valor={bs(suma(porCobrar) - suma(porPagar))} texto="Diferencia" />
         <Cifra tono={pendientes.some(vencido) ? "alerta" : "normal"} valor={pendientes.filter(vencido).length} texto="Vencidos" />
       </div>
@@ -139,6 +155,14 @@ export default async function PendientesPage({ params }: { params: Promise<{ ent
                   <option value="">General ({e.texto})</option>
                   {(areas ?? []).map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
                 </select>
+              </label>
+              <CampoEvento eventos={eventos} />
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-fondo px-3 py-2.5 text-sm text-noche ring-1 ring-linea">
+                <input type="checkbox" name="impuesto" value="si" className="mt-0.5 size-4 accent-[#000422]" />
+                <span>
+                  <b className="font-semibold">Es un impuesto</b>
+                  <span className="block text-xs text-gris">Retención, IVA, IT… (solo para “Debemos”). Se descuenta del saldo disponible hasta que se pague.</span>
+                </span>
               </label>
               <label className={etiqueta}>
                 Notas

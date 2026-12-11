@@ -1,25 +1,29 @@
+import { CampoEvento } from "@/components/finanzas/campo-evento";
 import { TarjetaSolicitud } from "@/components/finanzas/tarjeta-solicitud";
 import { Opciones, SeccionFin } from "@/components/finanzas/ui";
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
 import { Tarjeta, Titulo, campo, etiqueta } from "@/components/ui";
 import { cancelarSolicitud, crearSolicitud } from "@/lib/acciones/finanzas";
-import { ENTIDADES, FACTURAS, SELECT_SOLICITUD, TIPOS_SOLICITUD, type Solicitud } from "@/lib/finanzas";
+import { ENTIDADES, FACTURAS, SELECT_SOLICITUD, TIPOS_SOLICITUD, eventosParaElegir, type Solicitud } from "@/lib/finanzas";
 import { esAdmin } from "@/lib/formato";
 import { obtenerSesion } from "@/lib/sesion";
 
 /** Solicitudes de fondos: cualquier persona del equipo pide dinero a Finanzas. */
 export default async function SolicitudesPage() {
   const { supabase, perfil } = await obtenerSesion();
-  const [{ data }, { data: todasAreas }] = await Promise.all([
+  const admin = esAdmin(perfil);
+  const [{ data }, { data: todasAreas }, eventos] = await Promise.all([
     supabase.from("fin_solicitudes").select(SELECT_SOLICITUD).eq("solicitante_id", perfil.id).order("creado_en", { ascending: false }),
-    esAdmin(perfil) ? supabase.from("areas").select("id, nombre").order("nombre") : Promise.resolve({ data: null }),
+    admin ? supabase.from("areas").select("id, nombre").order("nombre") : Promise.resolve({ data: null }),
+    // Eventos de las áreas de la persona (el admin, de todas).
+    eventosParaElegir(supabase, admin ? undefined : perfil.areas.map((a) => a.area_id)),
   ]);
   const mias = (data ?? []) as unknown as Solicitud[];
   const areas = todasAreas ?? perfil.areas.map((a) => ({ id: a.area_id, nombre: a.area?.nombre ?? "—" }));
 
   return (
     <>
-      <Titulo subtitulo="Pide dinero a Finanzas para una compra, un reembolso o un adelanto">Solicitar fondos</Titulo>
+      <Titulo subtitulo="Pide dinero a Finanzas para una compra, un reembolso, un adelanto o el sueldo de un mentor(a)">Solicitar fondos</Titulo>
       <div className="grid gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
         <div>
           <Tarjeta className="lg:sticky lg:top-6">
@@ -61,6 +65,7 @@ export default async function SolicitudesPage() {
                   <option value="">General</option>
                 </select>
               </label>
+              <CampoEvento eventos={eventos} ayuda="Si el dinero es para un evento, elígelo: así Finanzas sabe a dónde fue." />
               <label className={etiqueta}>
                 ¿De qué fondos?
                 <select name="caja" defaultValue="astra" className={campo}>

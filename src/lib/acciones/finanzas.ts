@@ -39,6 +39,17 @@ function monto(fd: FormData, k: string): number {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
 }
 
+type Cliente = Awaited<ReturnType<typeof obtenerSesion>>["supabase"];
+
+/** Evento elegido en el formulario: vacío → null; si no existe o la persona no lo ve → error. */
+async function leerEvento(supabase: Cliente, fd: FormData): Promise<{ evento_id: string | null } | { error: string }> {
+  const id = texto(fd, "evento_id");
+  if (!id) return { evento_id: null };
+  if (!ID.test(id)) return { error: "Evento no válido." };
+  const { data } = await supabase.from("eventos").select("id").eq("id", id).maybeSingle();
+  return data ? { evento_id: id } : { error: "Ese evento ya no existe o no lo puedes ver." };
+}
+
 const refrescar = () => {
   revalidatePath("/finanzas", "layout");
   revalidatePath("/solicitudes");
@@ -85,7 +96,9 @@ export async function registrarMovimiento(_: Estado, fd: FormData): Promise<Esta
   const { supabase, perfil } = await obtenerFinanzas();
   const r = leerMovimiento(fd);
   if ("error" in r) return { error: r.error };
-  const { error } = await supabase.from("fin_movimientos").insert({ ...r.datos, registrado_por: perfil.id });
+  const ev = await leerEvento(supabase, fd);
+  if ("error" in ev) return { error: ev.error };
+  const { error } = await supabase.from("fin_movimientos").insert({ ...r.datos, ...ev, registrado_por: perfil.id });
   if (error) return { error: "No se pudo registrar el movimiento." };
   refrescar();
   return { ok: `${r.datos.tipo === "ingreso" ? "Ingreso" : "Gasto"} registrado en ${entidad(r.datos.caja).texto}.` };
@@ -100,7 +113,9 @@ export async function editarMovimiento(id: string, _: Estado, fd: FormData): Pro
   fd.set("caja", antes.caja);
   const r = leerMovimiento(fd);
   if ("error" in r) return { error: r.error };
-  const cambios: Partial<typeof r.datos> = { ...r.datos };
+  const ev = await leerEvento(supabase, fd);
+  if ("error" in ev) return { error: ev.error };
+  const cambios: Partial<typeof r.datos> & { evento_id?: string | null } = { ...r.datos, ...ev };
   delete cambios.caja;
   const { data, error } = await supabase.from("fin_movimientos").update(cambios).eq("id", id).select("id");
   if (error || !data?.length) return { error: "No se pudo guardar el movimiento." };
@@ -204,10 +219,12 @@ export async function crearSolicitud(_: Estado, fd: FormData): Promise<Estado> {
   if (datos.fecha_necesaria && !FECHA.test(datos.fecha_necesaria)) return { error: "Fecha no válida." };
   if (datos.area_id && !estaEnArea(perfil, datos.area_id)) return { error: "Solo puedes pedir fondos para tus áreas." };
   datos.concepto = datos.concepto.slice(0, 160);
+  const ev = await leerEvento(supabase, fd);
+  if ("error" in ev) return { error: ev.error };
 
   const { data, error } = await supabase
     .from("fin_solicitudes")
-    .insert({ ...datos, solicitante_id: perfil.id })
+    .insert({ ...datos, ...ev, solicitante_id: perfil.id })
     .select("id")
     .single();
   if (error || !data) return { error: "No se pudo enviar la solicitud." };
@@ -333,6 +350,7 @@ export async function pagarSolicitud(id: string, _: Estado, fd: FormData): Promi
     metodo,
     notas: `Solicitud de fondos (${opcion(TIPOS_SOLICITUD, s.tipo).texto.toLowerCase()})`,
     solicitud_id: s.id,
+    evento_id: s.evento_id ?? null,
     registrado_por: perfil.id,
   });
   // Si ya existía el gasto de esta solicitud (código 23505), solo falta marcarla.
@@ -366,16 +384,20 @@ export async function crearPendiente(_: Estado, fd: FormData): Promise<Estado> {
     fecha_limite: opcional(fd, "fecha_limite"),
     area_id: opcional(fd, "area_id"),
     notas: opcional(fd, "notas"),
+    // Solo los pagos pueden ser impuestos (retenciones, IVA, IT…).
+    impuesto: texto(fd, "tipo") === "pagar" && texto(fd, "impuesto") === "si",
   };
   if (datos.tipo !== "cobrar" && datos.tipo !== "pagar") return { error: "Elige si es un cobro o un pago." };
   if (datos.contraparte.length < 2) return { error: datos.tipo === "cobrar" ? "¿Quién nos debe?" : "¿A quién le debemos?" };
   if (datos.concepto.length < 2) return { error: "Escribe el concepto." };
   if (!(datos.monto > 0)) return { error: "Escribe el monto en Bs." };
   if (datos.fecha_limite && !FECHA.test(datos.fecha_limite)) return { error: "Fecha no válida." };
-  const { error } = await supabase.from("fin_pendientes").insert({ ...datos, creado_por: perfil.id });
+  const ev = await leerEvento(supabase, fd);
+  if ("error" in ev) return { error: ev.error };
+  const { error } = await supabase.from("fin_pendientes").insert({ ...datos, ...ev, creado_por: perfil.id });
   if (error) return { error: "No se pudo guardar." };
   refrescar();
-  return { ok: datos.tipo === "cobrar" ? "Cobro pendiente anotado." : "Pago pendiente anotado." };
+  return { ok: datos.tipo === "cobrar" ? "Cobro pendiente anotado." : datos.impuesto ? "Impuesto anotado: ya se descuenta del saldo disponible." : "Pago pendiente anotado." };
 }
 
 /** Marcar como cobrado / pagado: registra el ingreso o gasto en Movimientos. */
@@ -405,12 +427,22 @@ export async function resolverPendiente(id: string, _: Estado, fd: FormData): Pr
     nro_factura: factura === "con" ? opcional(fd, "nro_factura") : null,
     metodo,
     pendiente_id: p.id,
+    evento_id: p.evento_id ?? null,
     registrado_por: perfil.id,
   });
   if (e1 && e1.code !== "23505") return { error: "No se pudo registrar el movimiento." };
   await supabase.from("fin_pendientes").update({ estado: "hecho", resuelto_en: new Date().toISOString() }).eq("id", id);
   refrescar();
   return { ok: `${tipo === "ingreso" ? "Cobrado. El ingreso" : "Pagado. El gasto"} quedó en ${entidad(caja).texto}.` };
+}
+
+/** Marca (o desmarca) un pago pendiente como impuesto, para descontarlo del saldo disponible. */
+export async function marcarImpuesto(id: string, impuesto: boolean): Promise<Estado> {
+  const { supabase } = await obtenerFinanzas();
+  const { data } = await supabase.from("fin_pendientes").update({ impuesto }).eq("id", id).eq("tipo", "pagar").eq("estado", "pendiente").select("id");
+  if (!data?.length) return { error: "No se pudo cambiar." };
+  refrescar();
+  return {};
 }
 
 export async function borrarPendiente(id: string): Promise<Estado> {

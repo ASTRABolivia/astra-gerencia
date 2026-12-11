@@ -101,6 +101,7 @@ export const TIPOS_SOLICITUD = [
   { valor: "compra", texto: "Compra", detalle: "Finanzas compra o paga directamente" },
   { valor: "reembolso", texto: "Reembolso", detalle: "Ya lo pagaste tú y pides que te devuelvan" },
   { valor: "adelanto", texto: "Adelanto", detalle: "Recibes el dinero antes y luego rindes cuentas" },
+  { valor: "sueldo_mentor", texto: "Sueldo mentor(a)", detalle: "Fondo para pagarle a la mentora o al mentor" },
 ] as const;
 
 export const ESTADOS_SOLICITUD = [
@@ -157,6 +158,20 @@ export function finDeMes(ym: string): string {
   return new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10);
 }
 
+/** Evento al que se vincula un registro de dinero (para saber a dónde fue). */
+export type EventoFin = { id: string; titulo: string; fecha: string; area: { nombre: string } | null };
+const EMBED_EVENTO = "evento:eventos(id, titulo, fecha, area:areas(nombre))";
+
+/** "Lanzamiento de verano · 20 ene 2027" */
+export function textoEvento(e: Pick<EventoFin, "titulo" | "fecha">): string {
+  const f = new Intl.DateTimeFormat("es-BO", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${e.fecha}T00:00:00Z`));
+  return `${e.titulo} · ${f.replace(".", "")}`;
+}
+
+/** Impuestos por pagar (retenciones, IVA, IT…): se descuentan del saldo para ver lo disponible. */
+export const impuestosPorPagar = (pendientes: { tipo: string; estado?: string; impuesto?: boolean; monto: number | string }[]) =>
+  suma(pendientes.filter((p) => p.tipo === "pagar" && p.impuesto && (p.estado ?? "pendiente") === "pendiente"));
+
 export type Movimiento = {
   id: string;
   caja: Caja;
@@ -174,13 +189,15 @@ export type Movimiento = {
   solicitud_id: string | null;
   pendiente_id: string | null;
   giro_id: string | null;
+  evento_id: string | null;
   registrado_por: string | null;
   creado_en: string;
   area: { id: string; nombre: string } | null;
   autor: PersonaResumen | null;
+  evento: EventoFin | null;
 };
 export const SELECT_MOVIMIENTO =
-  "*, area:areas(id, nombre), autor:perfiles!fin_movimientos_registrado_por_fkey(id, nombre, email)";
+  `*, area:areas(id, nombre), autor:perfiles!fin_movimientos_registrado_por_fkey(id, nombre, email), ${EMBED_EVENTO}`;
 
 export type Solicitud = {
   id: string;
@@ -198,13 +215,15 @@ export type Solicitud = {
   revisado_por: string | null;
   revisado_en: string | null;
   pagado_en: string | null;
+  evento_id: string | null;
   creado_en: string;
   area: { id: string; nombre: string } | null;
   solicitante: PersonaResumen | null;
   revisor: PersonaResumen | null;
+  evento: EventoFin | null;
 };
 export const SELECT_SOLICITUD =
-  "*, area:areas(id, nombre), solicitante:perfiles!fin_solicitudes_solicitante_id_fkey(id, nombre, email), revisor:perfiles!fin_solicitudes_revisado_por_fkey(id, nombre, email)";
+  `*, area:areas(id, nombre), solicitante:perfiles!fin_solicitudes_solicitante_id_fkey(id, nombre, email), revisor:perfiles!fin_solicitudes_revisado_por_fkey(id, nombre, email), ${EMBED_EVENTO}`;
 
 export type Pendiente = {
   id: string;
@@ -216,12 +235,15 @@ export type Pendiente = {
   fecha_limite: string | null;
   area_id: string | null;
   estado: "pendiente" | "hecho";
+  impuesto: boolean;
+  evento_id: string | null;
   notas: string | null;
   creado_en: string;
   resuelto_en: string | null;
   area: { id: string; nombre: string } | null;
+  evento: EventoFin | null;
 };
-export const SELECT_PENDIENTE = "*, area:areas(id, nombre)";
+export const SELECT_PENDIENTE = `*, area:areas(id, nombre), ${EMBED_EVENTO}`;
 
 export type PeriodoOas = {
   id: string;

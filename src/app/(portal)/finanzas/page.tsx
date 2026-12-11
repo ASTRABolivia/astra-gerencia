@@ -12,6 +12,7 @@ import {
   entidad,
   esGiro,
   finDeMes,
+  impuestosPorPagar,
   nombreMes,
   obtenerFinanzas,
   opcion,
@@ -53,9 +54,13 @@ export default async function FinanzasGeneral() {
   const resumen = ENTIDADES.map((e) => {
     const propios = movs.filter((m) => m.caja === e.valor);
     const delMes = sinGiros(propios.filter((m) => m.fecha >= `${mes}-01` && m.fecha < finDeMes(mes)));
+    const saldo = suma(propios.filter((m) => m.tipo === "ingreso")) - suma(propios.filter((m) => m.tipo === "gasto"));
+    const impuestos = impuestosPorPagar(pendientes.filter((p) => p.caja === e.valor));
     return {
       e,
-      saldo: suma(propios.filter((m) => m.tipo === "ingreso")) - suma(propios.filter((m) => m.tipo === "gasto")),
+      saldo,
+      impuestos,
+      disponible: saldo - impuestos,
       ingresos: suma(delMes.filter((m) => m.tipo === "ingreso")),
       gastos: suma(delMes.filter((m) => m.tipo === "gasto")),
       porRevisar: solicitudes.filter((s) => s.caja === e.valor && s.estado === "pendiente").length,
@@ -63,6 +68,8 @@ export default async function FinanzasGeneral() {
     };
   });
   const saldoTotal = resumen.reduce((t, r) => t + r.saldo, 0);
+  const impuestosTotal = resumen.reduce((t, r) => t + r.impuestos, 0);
+  const disponibleTotal = saldoTotal - impuestosTotal;
   const ingresosMes = resumen.reduce((t, r) => t + r.ingresos, 0);
   const gastosMes = resumen.reduce((t, r) => t + r.gastos, 0);
 
@@ -70,9 +77,19 @@ export default async function FinanzasGeneral() {
     <>
       <div className="mb-8 grid gap-3 lg:grid-cols-4">
         <div className="rounded-2xl bg-noche p-5 text-white">
-          <p className="text-xs font-semibold uppercase tracking-wide text-dorado">Saldo total</p>
-          <p className="mt-1.5 text-2xl font-extrabold tabular-nums sm:text-[1.7rem]">{bs(saldoTotal)}</p>
-          <p className="mt-1 text-xs text-white/70">Las tres entidades juntas</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-dorado">Disponible</p>
+          <p className="mt-1.5 text-2xl font-extrabold tabular-nums sm:text-[1.7rem]">{bs(disponibleTotal)}</p>
+          <p className="mt-1 text-xs text-white/70">Las tres entidades, ya sin los impuestos</p>
+          <dl className="mt-3 space-y-1 rounded-xl bg-white/10 px-3 py-2 text-xs">
+            <div className="flex justify-between gap-2">
+              <dt className="text-white/70">Impuestos por pagar</dt>
+              <dd className="font-bold tabular-nums text-dorado">− {bs(impuestosTotal)}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-white/60">Saldo en cuentas</dt>
+              <dd className="tabular-nums text-white/80">{bs(saldoTotal)}</dd>
+            </div>
+          </dl>
           <div className="mt-4 grid grid-cols-2 gap-2 border-t border-white/10 pt-3 text-xs">
             <div>
               <p className="text-white/60">Ingresos · {nombreMes(mes)}</p>
@@ -94,8 +111,15 @@ export default async function FinanzasGeneral() {
               <span className="text-xs font-semibold text-rojo opacity-0 transition group-hover:opacity-100">Abrir →</span>
             </p>
             <p className="mt-0.5 truncate text-xs text-gris">{r.e.nombre}</p>
-            <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-gris">Saldo</p>
-            <p className={`text-2xl font-extrabold tabular-nums ${r.saldo < 0 ? "text-rojo" : "text-noche"}`}>{bs(r.saldo)}</p>
+            <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-gris">Disponible</p>
+            <p className={`text-2xl font-extrabold tabular-nums ${r.disponible < 0 ? "text-rojo" : "text-noche"}`}>{bs(r.disponible)}</p>
+            {r.impuestos > 0 ? (
+              <p className="mt-1 text-xs text-gris">
+                Impuestos por pagar <b className="tabular-nums text-[#7a5410]">− {bs(r.impuestos)}</b> · en cuenta {bs(r.saldo)}
+              </p>
+            ) : (
+              <p className="mt-1 text-xs text-gris">Sin impuestos por pagar</p>
+            )}
             <div className="mt-3 grid grid-cols-2 gap-2 border-t border-linea pt-3 text-xs">
               <div>
                 <p className="text-gris">Ingresos del mes</p>
