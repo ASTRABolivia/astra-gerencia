@@ -10,8 +10,25 @@ const dominios = (process.env.DOMINIOS_PERMITIDOS ?? "astrabolivia.org,www.astra
 // así el mismo dominio sirve la web en la raíz y el portal en /gerencia.
 const landing = (process.env.URL_LANDING ?? "https://astra-web-two-phi.vercel.app").replace(/\/$/, "");
 
+// Dominio oficial. En producción, quien entre por el link de Vercel (*.vercel.app) se manda aquí,
+// para que todo quede en un solo link. Las vistas previas de las ramas no se redirigen (sirven para probar).
+const dominioOficial = (process.env.DOMINIO_OFICIAL ?? "astrabolivia.org").replace(/^https?:\/\//, "").replace(/\/$/, "");
+const esProduccion = process.env.VERCEL_ENV === "production";
+
 const nextConfig: NextConfig = {
   basePath: "/gerencia",
+  async redirects() {
+    if (!esProduccion) return [];
+    return [
+      {
+        source: "/:ruta*",
+        has: [{ type: "host", value: ".*\\.vercel\\.app" }],
+        destination: `https://${dominioOficial}/:ruta*`,
+        basePath: false,
+        permanent: false,
+      },
+    ];
+  },
   async rewrites() {
     return {
       beforeFiles: [],
