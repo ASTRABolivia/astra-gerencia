@@ -95,7 +95,7 @@ export default async function AreaPage({
       >
         {area.nombre}
       </Titulo>
-      <PestanasArea areaId={area.id} activa="resumen" />
+      <PestanasArea areaId={area.id} activa="resumen" academy={area.clave === "academy"} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">

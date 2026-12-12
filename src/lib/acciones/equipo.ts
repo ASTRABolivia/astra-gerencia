@@ -63,7 +63,8 @@ export async function agregarPersona(_: Estado, fd: FormData): Promise<Estado> {
     email,
     password: clave,
     email_confirm: true,
-    user_metadata: { nombre },
+    // "portal: gerencia" hace que la base cree su perfil del equipo (sin esto nacería como estudiante de Academy).
+    user_metadata: { nombre, portal: "gerencia" },
   });
   if (error || !data.user) {
     if (error?.message.toLowerCase().includes("already")) return { error: "Ese correo ya tiene una cuenta." };

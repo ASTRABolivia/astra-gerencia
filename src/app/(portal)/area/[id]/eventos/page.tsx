@@ -21,7 +21,7 @@ export default async function EventosAreaPage({ params }: { params: Promise<{ id
   return (
     <>
       <Titulo subtitulo="Talleres, cursos, entregas de certificados… Marketing los ve para preparar su contenido.">{area.nombre}</Titulo>
-      <PestanasArea areaId={area.id} activa="eventos" />
+      <PestanasArea areaId={area.id} activa="eventos" academy={area.clave === "academy"} />
       <EventosArea supabase={supabase} areaId={area.id} perfil={perfil} jefe={esJefeDe(perfil, area.id)} />
     </>
   );
