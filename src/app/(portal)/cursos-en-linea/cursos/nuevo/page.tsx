@@ -16,7 +16,7 @@ export default async function NuevoCurso() {
     .order("nombre");
   return (
     <div className="max-w-3xl">
-      <Link href="/nexus" className="text-sm font-semibold text-rojo hover:underline">
+      <Link href="/cursos-en-linea" className="text-sm font-semibold text-rojo hover:underline">
         ← Cursos en línea
       </Link>
       <h2 className="titulo-astra mt-3 mb-6 text-2xl">Nuevo curso</h2>

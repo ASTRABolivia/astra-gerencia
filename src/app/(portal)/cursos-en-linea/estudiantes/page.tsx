@@ -44,7 +44,7 @@ export default async function EstudiantesPage({ searchParams }: { searchParams: 
       </div>
       {estudiantes.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-gris">
-          {buscar ? "Nadie coincide con esa búsqueda." : "Todavía no hay estudiantes. Se registran solos en Nexus."}
+          {buscar ? "Nadie coincide con esa búsqueda." : "Todavía no hay estudiantes. Se registran solos en ASTRA Academy (astrabolivia.org/academy)."}
         </p>
       ) : (
         <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-linea">

@@ -10,9 +10,10 @@ const dominios = (process.env.DOMINIOS_PERMITIDOS ?? "astrabolivia.org,www.astra
 // así el mismo dominio sirve la web en la raíz y el portal en /gerencia.
 const landing = (process.env.URL_LANDING ?? "https://astra-web-two-phi.vercel.app").replace(/\/$/, "");
 
-// Nexus, la plataforma pública de cursos en línea (otro proyecto de Vercel, con basePath /nexus). Se muestra en astrabolivia.org/nexus.
-// Sin URL_NEXUS no se agrega la ruta (y /nexus sigue yendo a la web pública).
-const nexus = (process.env.URL_NEXUS ?? "").replace(/\/$/, "");
+// ASTRA Academy, la plataforma de cursos (otro proyecto de Vercel, astra-nexus, con basePath /academy).
+// Se muestra en astrabolivia.org/academy. URL_ACADEMY (o URL_NEXUS, el nombre anterior) = su link de Vercel.
+// Sin esa variable no se agrega la ruta (y /academy sigue yendo a la web pública).
+const academy = (process.env.URL_ACADEMY ?? process.env.URL_NEXUS ?? "").replace(/\/$/, "");
 
 // Dominio oficial. En producción, quien entre por el link de Vercel (*.vercel.app) se manda aquí,
 // para que todo quede en un solo link. Las vistas previas de las ramas no se redirigen (sirven para probar).
@@ -22,8 +23,14 @@ const esProduccion = process.env.VERCEL_ENV === "production";
 const nextConfig: NextConfig = {
   basePath: "/gerencia",
   async redirects() {
-    if (!esProduccion) return [];
+    // La plataforma se llamó "Nexus" unos días (13 dic 2026): sus enlaces viejos van a /academy.
+    const nexusViejo = [
+      { source: "/nexus", destination: "/academy", basePath: false as const, permanent: false },
+      { source: "/nexus/:ruta*", destination: "/academy/:ruta*", basePath: false as const, permanent: false },
+    ];
+    if (!esProduccion) return nexusViejo;
     return [
+      ...nexusViejo,
       {
         source: "/:ruta*",
         has: [{ type: "host", value: ".*\\.vercel\\.app" }],
@@ -37,13 +44,13 @@ const nextConfig: NextConfig = {
     return {
       beforeFiles: [],
       afterFiles: [],
-      // Solo se aplican si ninguna ruta del portal respondió. Nexus va antes que la web pública.
+      // Solo se aplican si ninguna ruta del portal respondió. ASTRA Academy va antes que la web pública.
       // Excluye /gerencia para que sus 404 sigan siendo del portal.
       fallback: [
-        ...(nexus
+        ...(academy
           ? [
-              { source: "/nexus", destination: `${nexus}/nexus`, basePath: false as const },
-              { source: "/nexus/:ruta*", destination: `${nexus}/nexus/:ruta*`, basePath: false as const },
+              { source: "/academy", destination: `${academy}/academy`, basePath: false as const },
+              { source: "/academy/:ruta*", destination: `${academy}/academy/:ruta*`, basePath: false as const },
             ]
           : []),
         { source: "/", destination: `${landing}/`, basePath: false },

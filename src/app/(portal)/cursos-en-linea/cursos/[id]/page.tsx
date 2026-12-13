@@ -85,7 +85,7 @@ export default async function CursoPage({ params }: { params: Promise<{ id: stri
 
   return (
     <>
-      <Link href="/nexus" className="text-sm font-semibold text-rojo hover:underline">
+      <Link href="/cursos-en-linea" className="text-sm font-semibold text-rojo hover:underline">
         ← Cursos en línea
       </Link>
       <div className="mt-3 mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -155,7 +155,7 @@ export default async function CursoPage({ params }: { params: Promise<{ id: stri
                     <li key={l.id} className="flex items-center gap-3 px-4 py-2">
                       <span className="w-6 text-center text-xs font-bold tabular-nums text-gris">{li + 1}</span>
                       {gestiona ? (
-                        <Link href={`/nexus/lecciones/${l.id}`} className="min-w-0 flex-1 py-1.5 text-sm font-medium text-noche hover:text-rojo">
+                        <Link href={`/cursos-en-linea/lecciones/${l.id}`} className="min-w-0 flex-1 py-1.5 text-sm font-medium text-noche hover:text-rojo">
                           {l.titulo}
                           <span className="ml-2 text-xs font-normal text-gris">
                             {textoTipo(l.tipo)}

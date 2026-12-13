@@ -5,7 +5,7 @@ import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
 import { Tarjeta } from "@/components/ui";
 import { obtenerAcademy } from "@/lib/academy";
 import { borrarGrupo, editarGrupo, guardarNotas } from "@/lib/acciones/academy";
-import { SELECT_GRUPO, edad, enlaceWhatsapp, estadoInscripcion, textoGrupo, type Grupo, type Inscripcion } from "@/lib/academy-opciones";
+import { SELECT_GRUPO, edad, enlaceWhatsapp, estadoInscripcion, textoGrupo, tituloGrupo, type Grupo, type Inscripcion } from "@/lib/academy-opciones";
 import { campo } from "@/components/ui";
 
 /** Lista de un grupo: lo que ve el mentor (estudiantes, papás y teléfonos). */
@@ -31,7 +31,7 @@ export default async function ListaGrupo({ params }: { params: Promise<{ id: str
       <Link href="/academy/grupos" className="text-sm font-semibold text-rojo hover:underline">← Grupos</Link>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="titulo-astra text-2xl">{grupo.programa}</h2>
+          <h2 className="titulo-astra text-2xl">{tituloGrupo(grupo)}</h2>
           <p className="mt-1 text-sm text-gris">
             {textoGrupo(grupo)} · Mentor: {grupo.mentor ? grupo.mentor.nombre || grupo.mentor.email : "sin asignar"}
           </p>
@@ -69,7 +69,7 @@ export default async function ListaGrupo({ params }: { params: Promise<{ id: str
                       <a href={enlaceWhatsapp(a.tut_celular)} target="_blank" rel="noreferrer" className="font-semibold text-emerald-700 hover:underline">
                         WhatsApp {a.tut_celular}
                       </a>
-                      {a.est_colegio && ` · ${a.est_colegio}`}
+                      {a.est_curso && ` · ${a.est_curso}`}
                     </p>
                     <p className="mt-1 flex flex-wrap gap-2 text-xs">
                       {a.salud && <span className="rounded-full bg-[#f7e3e1] px-2.5 py-1 text-[#8a2a24]">Salud: {a.salud}</span>}

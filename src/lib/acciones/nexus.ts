@@ -11,7 +11,7 @@ import type { Estado } from "../tipos";
 
 type Supa = Awaited<ReturnType<typeof obtenerNexus>>["supabase"];
 const texto = (fd: FormData, k: string, max = 5000) => String(fd.get(k) ?? "").trim().slice(0, max);
-const refrescar = () => revalidatePath("/nexus", "layout");
+const refrescar = () => revalidatePath("/cursos-en-linea", "layout");
 const esUuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
 
 function datosCurso(fd: FormData) {
@@ -57,7 +57,7 @@ export async function crearCurso(_: Estado, fd: FormData): Promise<Estado> {
   }
   if (error || !data) return { error: "No se pudo crear el curso. ¿Eres del área Academy?" };
   refrescar();
-  redirect(`/nexus/cursos/${data.id}`);
+  redirect(`/cursos-en-linea/cursos/${data.id}`);
 }
 
 export async function editarCurso(id: string, _: Estado, fd: FormData): Promise<Estado> {
@@ -89,7 +89,7 @@ export async function cambiarEstadoCurso(id: string, estado: EstadoCurso): Promi
   const mensajes: Record<EstadoCurso, string> = {
     borrador: "El curso volvió a borrador.",
     revision: "Enviado a revisión: el jefe de Academy lo verá y lo publicará.",
-    publicado: "¡Curso publicado! Ya aparece en el catálogo de Nexus.",
+    publicado: "¡Curso publicado! Ya aparece en el catálogo de ASTRA Academy.",
     archivado: "Curso archivado: salió del catálogo; sus inscritos lo siguen viendo.",
   };
   return { ok: mensajes[estado] };
@@ -102,7 +102,7 @@ export async function borrarCurso(id: string): Promise<Estado> {
   // Después, sus archivos (la base ya borró lo demás en cascada). Lo hace el servidor porque ya no hay curso que dé permiso.
   await borrarCarpeta(id);
   refrescar();
-  redirect("/nexus");
+  redirect("/cursos-en-linea");
 }
 
 async function borrarCarpeta(cursoId: string) {
@@ -217,7 +217,7 @@ export async function crearLeccion(moduloId: string, _: Estado, fd: FormData): P
     .single();
   if (error || !data) return { error: "No se pudo agregar la lección." };
   refrescar();
-  redirect(`/nexus/lecciones/${data.id}`);
+  redirect(`/cursos-en-linea/lecciones/${data.id}`);
 }
 
 export async function editarLeccion(id: string, _: Estado, fd: FormData): Promise<Estado> {
@@ -253,7 +253,7 @@ export async function borrarLeccion(id: string, cursoId: string): Promise<Estado
   if (error || !data?.length) return { error: "No se pudo borrar la lección." };
   if (rutas.length) await supabase.storage.from("nexus-materiales").remove(rutas);
   refrescar();
-  redirect(`/nexus/cursos/${cursoId}`);
+  redirect(`/cursos-en-linea/cursos/${cursoId}`);
 }
 
 export async function moverLeccion(id: string, direccion: -1 | 1): Promise<Estado> {

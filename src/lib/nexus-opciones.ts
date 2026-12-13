@@ -1,4 +1,4 @@
-// Opciones y utilidades de Nexus (cursos en línea) que también usa el navegador (sin código de servidor).
+// Opciones y utilidades de los cursos en línea de ASTRA Academy (código interno "nexus") que también usa el navegador (sin código de servidor).
 
 export type EstadoCurso = "borrador" | "revision" | "publicado" | "archivado";
 export type Nivel = "basico" | "intermedio" | "avanzado";
@@ -129,4 +129,4 @@ export function urlPortada(path: string | null) {
 }
 
 /** Dirección del portal de estudiantes (para los enlaces "Ver como estudiante"). */
-export const URL_NEXUS = (process.env.NEXT_PUBLIC_URL_NEXUS ?? "/nexus").replace(/\/$/, "");
+export const URL_NEXUS = (process.env.NEXT_PUBLIC_URL_NEXUS ?? "/academy").replace(/\/$/, "");

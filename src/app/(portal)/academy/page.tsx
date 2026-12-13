@@ -4,14 +4,15 @@ import { Boton, BotonAccion, Formulario } from "@/components/formulario";
 import { Tarjeta, campo } from "@/components/ui";
 import { obtenerAcademy } from "@/lib/academy";
 import { cambiarEstadoInscripcion, guardarNotas, moverInscripcion, ubicarPendientes } from "@/lib/acciones/academy";
-import { ESTADOS_INSCRIPCION, SELECT_GRUPO, edad, enlaceWhatsapp, estadoInscripcion, textoGrupo, type Grupo, type Inscripcion } from "@/lib/academy-opciones";
+import { ESTADOS_INSCRIPCION, SELECT_GRUPO, edad, enlaceWhatsapp, estadoInscripcion, textoGrupo, tituloGrupo, type Grupo, type Inscripcion } from "@/lib/academy-opciones";
 import { fechaHora } from "@/lib/formato";
+import { URL_NEXUS } from "@/lib/nexus-opciones";
 import { estadoGoogle, respaldarAcademy } from "@/lib/google";
 import { redirect } from "next/navigation";
 
-type Busqueda = { ver?: string; estado?: string; programa?: string; q?: string };
+type Busqueda = { ver?: string; estado?: string; colegio?: string; q?: string };
 
-/** Bandeja de inscripciones: lo que llega del formulario de Nexus. */
+/** Bandeja de inscripciones: lo que llega del formulario de ASTRA Academy (astrabolivia.org/academy/inscripcion). */
 export default async function Inscripciones({ searchParams }: { searchParams: Promise<Busqueda> }) {
   const { supabase, delArea, jefe } = await obtenerAcademy();
   if (!delArea) redirect("/academy/grupos");
@@ -26,22 +27,22 @@ export default async function Inscripciones({ searchParams }: { searchParams: Pr
     .order("creado_en", { ascending: false })
     .limit(300);
   if (b.estado) consulta = consulta.eq("estado", b.estado);
-  if (b.programa) consulta = consulta.eq("programa", b.programa);
+  if (b.colegio) consulta = consulta.eq("est_colegio", b.colegio);
   if (q) {
     const limpio = q.replace(/[%_,().*]/g, " ");
     consulta = consulta.or(`est_nombres.ilike.%${limpio}%,est_apellidos.ilike.%${limpio}%,tut_nombre.ilike.%${limpio}%,tut_celular.ilike.%${limpio}%,est_colegio.ilike.%${limpio}%`);
   }
   const [{ data }, { data: gruposData }, { data: conteoData }, google] = await Promise.all([
     consulta,
-    supabase.from("ac_grupos").select(SELECT_GRUPO).order("programa"),
-    supabase.from("ac_inscripciones").select("estado, programa").eq("modalidad", "presencial"),
+    supabase.from("ac_grupos").select(SELECT_GRUPO).order("colegio").order("nivel"),
+    supabase.from("ac_inscripciones").select("estado, est_colegio").eq("modalidad", "presencial"),
     estadoGoogle(),
   ]);
   const inscripciones = (data ?? []) as Inscripcion[];
   const grupos = (gruposData ?? []) as unknown as Grupo[];
   const porId = new Map(grupos.map((g) => [g.id, g]));
-  const conteo = (conteoData ?? []) as { estado: string; programa: string }[];
-  const programas = [...new Set(conteo.map((c) => c.programa).filter(Boolean))].sort();
+  const conteo = (conteoData ?? []) as { estado: string; est_colegio: string }[];
+  const colegios = [...new Set(conteo.map((c) => c.est_colegio).filter(Boolean))].sort();
   const cuantos = (e: string) => conteo.filter((c) => c.estado === e).length;
 
   // Si hubo cambios desde el último respaldo, se copian a la hoja de Google sin hacer esperar a la página.
@@ -58,7 +59,7 @@ export default async function Inscripciones({ searchParams }: { searchParams: Pr
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
         <Link href={filtro({ ver: undefined, estado: undefined })} className={chip(!virtual)}>Presenciales</Link>
-        <Link href={filtro({ ver: "virtual", estado: undefined, programa: undefined })} className={chip(virtual)}>Virtuales (Nexus)</Link>
+        <Link href={filtro({ ver: "virtual", estado: undefined, colegio: undefined })} className={chip(virtual)}>Virtuales (cursos en línea)</Link>
         <span className="mx-1 h-5 w-px bg-linea" />
         <a href={`/gerencia/academy/exportar?ver=${virtual ? "virtual" : "presencial"}`} className="text-sm font-semibold text-rojo hover:underline">Descargar para Excel</a>
         {google?.hoja && (
@@ -66,7 +67,7 @@ export default async function Inscripciones({ searchParams }: { searchParams: Pr
             Hoja de Google ↗
           </a>
         )}
-        <a href={`${process.env.NEXT_PUBLIC_URL_NEXUS ?? "/nexus"}/inscripcion`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-rojo hover:underline">
+        <a href={`${URL_NEXUS}/inscripcion`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-rojo hover:underline">
           Formulario de inscripción ↗
         </a>
       </div>
@@ -87,9 +88,9 @@ export default async function Inscripciones({ searchParams }: { searchParams: Pr
         <input name="q" defaultValue={q} placeholder="Buscar por nombre, colegio o celular" className={`${campo} !mt-0 max-w-xs`} />
         {!virtual && (
           <>
-            <select name="programa" defaultValue={b.programa ?? ""} className={`${campo} !mt-0 max-w-[14rem]`}>
-              <option value="">Todos los programas</option>
-              {programas.map((p) => <option key={p}>{p}</option>)}
+            <select name="colegio" defaultValue={b.colegio ?? ""} className={`${campo} !mt-0 max-w-[14rem]`}>
+              <option value="">Todos los colegios</option>
+              {colegios.map((c) => <option key={c}>{c}</option>)}
             </select>
             <select name="estado" defaultValue={b.estado ?? ""} className={`${campo} !mt-0 max-w-[14rem]`}>
               <option value="">Todos los estados</option>
@@ -105,7 +106,7 @@ export default async function Inscripciones({ searchParams }: { searchParams: Pr
 
       {inscripciones.length === 0 ? (
         <Tarjeta className="text-center text-sm text-gris">
-          {q || b.estado || b.programa ? "Nadie coincide con ese filtro." : "Todavía no llegan inscripciones. Comparte el formulario de Nexus."}
+          {q || b.estado || b.colegio ? "Nadie coincide con ese filtro." : "Todavía no llegan inscripciones. Comparte el formulario de inscripción."}
         </Tarjeta>
       ) : (
         <ul className="space-y-3">
@@ -114,7 +115,7 @@ export default async function Inscripciones({ searchParams }: { searchParams: Pr
             const est = estadoInscripcion(i.estado);
             const anios = edad(i.est_fecha_nacimiento);
             const contacto = i.es_adulto ? `${i.est_nombres} (se inscribió solo/a)` : `${i.tut_nombre}${i.tut_parentesco ? ` · ${i.tut_parentesco}` : ""}`;
-            const saludo = `Hola${i.es_adulto ? ` ${i.est_nombres}` : i.tut_nombre ? ` ${i.tut_nombre.split(" ")[0]}` : ""}, te escribimos de ASTRA Academy por la inscripción${i.es_adulto ? "" : ` de ${i.est_nombres}`}${g ? ` a ${g.programa} (${textoGrupo(g)})` : i.programa ? ` a ${i.programa}` : ""}.`;
+            const saludo = `Hola${i.es_adulto ? ` ${i.est_nombres}` : i.tut_nombre ? ` ${i.tut_nombre.split(" ")[0]}` : ""}, te escribimos de ASTRA Academy por la inscripción${i.es_adulto ? "" : ` de ${i.est_nombres}`}${g ? ` al grupo ${tituloGrupo(g)} (${textoGrupo(g)})` : ""}.`;
             return (
               <li key={i.id} className="rounded-2xl bg-white p-5 ring-1 ring-linea">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -143,12 +144,12 @@ export default async function Inscripciones({ searchParams }: { searchParams: Pr
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-gris">{virtual ? "Cuenta de Nexus" : "Programa y grupo"}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-gris">{virtual ? "Cuenta de cursos en línea" : "Colegio y grupo"}</p>
                     {virtual ? (
                       <p className="text-noche">{i.est_correo || "Con su cuenta del equipo"}</p>
                     ) : (
                       <>
-                        <p className="text-noche">{g?.programa ?? i.programa}</p>
+                        <p className="text-noche">{i.est_colegio}{i.est_curso && ` · ${i.est_curso}`}</p>
                         <p className="text-gris">{g ? `${textoGrupo(g)}${g.mentor ? ` · Mentor: ${g.mentor.nombre || g.mentor.email}` : " · Sin mentor"}` : "Sin grupo todavía"}</p>
                       </>
                     )}
@@ -174,7 +175,7 @@ export default async function Inscripciones({ searchParams }: { searchParams: Pr
                             <select name="grupo_id" defaultValue={i.grupo_id ?? ""} className={campo}>
                               <option value="">Sin grupo (en espera)</option>
                               {grupos.map((x) => (
-                                <option key={x.id} value={x.id}>{x.programa} · {textoGrupo(x)}</option>
+                                <option key={x.id} value={x.id}>{tituloGrupo(x)} · {textoGrupo(x)}</option>
                               ))}
                             </select>
                           </label>

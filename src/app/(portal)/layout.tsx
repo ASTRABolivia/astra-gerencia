@@ -19,7 +19,7 @@ export default async function PortalLayout({ children }: { children: React.React
   // ARL primero: es la primera área con herramientas propias.
   areas.sort((a, b) => Number(b.clave === "arl") - Number(a.clave === "arl") || a.nombre.localeCompare(b.nombre));
   // Color del punto de cada área en el menú.
-  const PUNTOS: Record<string, string> = { arl: "bg-[#c53f2f]", finanzas: "bg-emerald-500", marketing: "bg-violet-500", academy: "bg-sky-400" };
+  const PUNTOS: Record<string, string> = { arl: "bg-[#c53f2f]", finanzas: "bg-emerald-500", marketing: "bg-violet-500", academy: "bg-[#44ae97]" };
   const vistas: Vista[] = areas.map((a) => ({
     href: rutaArea(a),
     texto: a.clave === "arl" ? "ARL Investigación" : a.clave === "finanzas" ? "Finanzas" : a.nombre,
@@ -28,11 +28,11 @@ export default async function PortalLayout({ children }: { children: React.React
   // Un mentor de Academy que no es del área ve sus grupos.
   if (!areas.some((a) => a.clave === "academy")) {
     const { data: mentor } = await supabase.rpc("ac_es_mentor");
-    if (mentor === true) vistas.push({ href: "/academy/grupos", texto: "Mis grupos de Academy", punto: "bg-sky-400" });
+    if (mentor === true) vistas.push({ href: "/academy/grupos", texto: "Mis grupos de Academy", punto: "bg-[#44ae97]" });
   }
-  // Nexus (cursos en línea) no es un área: lo gestionan el área Academy y el admin.
+  // Cursos en línea de ASTRA Academy (astrabolivia.org/academy): no es un área; lo gestionan el área Academy y el admin.
   if (esAdmin(perfil) || perfil.areas.some((m) => m.area?.clave === "academy")) {
-    vistas.push({ href: "/nexus", texto: "Nexus · cursos en línea", punto: "bg-cyan-300" });
+    vistas.push({ href: "/cursos-en-linea", texto: "Academy · cursos en línea", punto: "bg-[#44ae97]" });
   }
 
   const enlaces = [

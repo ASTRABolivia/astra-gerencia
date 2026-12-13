@@ -5,7 +5,7 @@ import { obtenerSesion } from "./sesion";
 import type { Area } from "./tipos";
 
 /**
- * Sesión + área Academy + permisos dentro de Nexus.
+ * Sesión + área Academy + permisos para los cursos en línea (código interno "nexus", tablas nx_*).
  * Los permisos reales están en la base (nx_jefe, nx_gestiona_curso); esto es para mostrar u ocultar botones.
  */
 export const obtenerNexus = cache(async () => {

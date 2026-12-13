@@ -22,14 +22,14 @@ export default async function LeccionPage({ params }: { params: Promise<{ id: st
     modulo: { titulo: string };
     contenido: { texto: string; youtube_url: string | null } | null;
   };
-  if (!(await gestionaCurso(leccion.curso.id))) redirect(`/nexus/cursos/${leccion.curso.id}`);
+  if (!(await gestionaCurso(leccion.curso.id))) redirect(`/cursos-en-linea/cursos/${leccion.curso.id}`);
   const { data: rec } = await supabase.from("nx_recursos").select("id, leccion_id, nombre, archivo_path, enlace").eq("leccion_id", id).order("creado_en");
   const recursos = (rec ?? []) as Recurso[];
   const video = idYoutube(leccion.contenido?.youtube_url);
 
   return (
     <>
-      <Link href={`/nexus/cursos/${leccion.curso.id}`} className="text-sm font-semibold text-rojo hover:underline">
+      <Link href={`/cursos-en-linea/cursos/${leccion.curso.id}`} className="text-sm font-semibold text-rojo hover:underline">
         ← {leccion.curso.titulo}
       </Link>
       <div className="mt-3 mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -72,7 +72,7 @@ export default async function LeccionPage({ params }: { params: Promise<{ id: st
               </label>
               <p className="mt-1.5 text-xs text-gris">
                 Súbelo al canal de ASTRA Bolivia como <strong>«No listado»</strong> (así no aparece en el canal ni en búsquedas) y pega aquí el enlace del botón
-                «Compartir». El estudiante lo ve dentro de Nexus.
+                «Compartir». El estudiante lo ve dentro de ASTRA Academy.
               </p>
             </div>
             {video && (

@@ -51,7 +51,7 @@ export default async function NexusPage() {
           <ul className="mt-2 flex flex-wrap gap-2">
             {enRevision.map((c) => (
               <li key={c.id}>
-                <Link href={`/nexus/cursos/${c.id}`} className="inline-flex rounded-full bg-white px-3.5 py-1.5 text-sm font-medium text-noche ring-1 ring-sky-200 hover:ring-noche">
+                <Link href={`/cursos-en-linea/cursos/${c.id}`} className="inline-flex rounded-full bg-white px-3.5 py-1.5 text-sm font-medium text-noche ring-1 ring-sky-200 hover:ring-noche">
                   {c.titulo} →
                 </Link>
               </li>
@@ -62,7 +62,7 @@ export default async function NexusPage() {
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Seccion>{jefe ? "Todos los cursos" : "Cursos que enseñas"}</Seccion>
-        <Link href="/nexus/cursos/nuevo" className={botonPrincipal}>
+        <Link href="/cursos-en-linea/cursos/nuevo" className={botonPrincipal}>
           + Nuevo curso
         </Link>
       </div>
@@ -91,7 +91,7 @@ function Lista({ cursos }: { cursos: Fila[] }) {
         const e = estadoCurso(c.estado);
         return (
           <li key={c.id}>
-            <Link href={`/nexus/cursos/${c.id}`} className="flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-linea transition hover:ring-2 hover:ring-noche">
+            <Link href={`/cursos-en-linea/cursos/${c.id}`} className="flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-linea transition hover:ring-2 hover:ring-noche">
               <div className="relative">
                 <Portada curso={c} className="h-28" />
                 <span className={`absolute top-3 left-3 rounded-full px-3 py-1 text-xs font-bold ${e.clase}`}>{e.nombre}</span>

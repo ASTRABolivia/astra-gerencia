@@ -1,15 +1,37 @@
 import { campo, etiqueta } from "@/components/ui";
-import type { Grupo } from "@/lib/academy-opciones";
+import { NIVELES, type Grupo } from "@/lib/academy-opciones";
 
 type Persona = { id: string; nombre: string; email: string };
 
 /** Campos para crear o editar un grupo presencial. */
-export function CamposGrupo({ grupo, mentores, iniciativas }: { grupo?: Grupo; mentores: Persona[]; iniciativas: { id: string; nombre: string }[] }) {
+export function CamposGrupo({ grupo, mentores, iniciativas, colegios = [] }: { grupo?: Grupo; mentores: Persona[]; iniciativas: { id: string; nombre: string }[]; colegios?: string[] }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
+      <label className={etiqueta}>
+        Colegio <span className="font-normal text-gris">(así aparece en el formulario)</span>
+        <input name="colegio" required maxLength={120} list="colegios-academy" defaultValue={grupo?.colegio} placeholder="Ej.: San Agustín" className={campo} />
+        <datalist id="colegios-academy">
+          {colegios.map((c) => (
+            <option key={c} value={c} />
+          ))}
+        </datalist>
+      </label>
+      <label className={etiqueta}>
+        Cursos del grupo
+        <select name="nivel" required defaultValue={grupo?.nivel ?? ""} className={campo}>
+          <option value="" disabled>
+            Elige…
+          </option>
+          {NIVELES.map((n) => (
+            <option key={n.clave} value={n.clave}>
+              {n.nombre}
+            </option>
+          ))}
+        </select>
+      </label>
       <label className={`${etiqueta} sm:col-span-2`}>
-        Programa <span className="font-normal text-gris">(así aparece en el formulario)</span>
-        <input name="programa" required maxLength={120} defaultValue={grupo?.programa} placeholder="Ej.: Cohetería nivel 1" className={campo} />
+        Programa <span className="font-normal text-gris">(opcional; por defecto «ASTRA Academy»)</span>
+        <input name="programa" maxLength={120} defaultValue={grupo?.programa === "ASTRA Academy" ? "" : grupo?.programa} placeholder="Ej.: Cohetería" className={campo} />
       </label>
       <label className={etiqueta}>
         Nombre del grupo <span className="font-normal text-gris">(opcional)</span>
@@ -67,7 +89,7 @@ export function CamposGrupo({ grupo, mentores, iniciativas }: { grupo?: Grupo; m
       )}
       <label className="flex items-start gap-2.5 text-sm text-noche sm:col-span-2">
         <input type="checkbox" name="abierto" defaultChecked={grupo?.abierto ?? true} className="mt-0.5 size-4 accent-noche" />
-        <span>Inscripciones abiertas (aparece en el formulario de Nexus)</span>
+        <span>Inscripciones abiertas (aparece en el formulario de inscripción)</span>
       </label>
     </div>
   );

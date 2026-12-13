@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { pestanaAcademy } from "@/components/academy/cabecera";
 
 /** Pestañas de la vista Academy. Un mentor de fuera del área solo ve sus grupos. */
 export function SubnavAcademy({ areaId, delArea, espera }: { areaId: string; delArea: boolean; espera: number }) {
@@ -21,9 +22,7 @@ export function SubnavAcademy({ areaId, delArea, espera }: { areaId: string; del
           key={p.href}
           href={p.href}
           aria-current={p.activo ? "page" : undefined}
-          className={`flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition ${
-            p.activo ? "bg-sky-400 text-noche" : "text-slate-300 hover:bg-white/10 hover:text-white"
-          }`}
+          className={pestanaAcademy(p.activo)}
         >
           {p.texto}
           {!!("cuenta" in p && p.cuenta) && (

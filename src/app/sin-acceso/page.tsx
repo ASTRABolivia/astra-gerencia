@@ -5,8 +5,8 @@ import { URL_NEXUS } from "@/lib/nexus-opciones";
 import { crearCliente } from "@/lib/supabase/server";
 
 /**
- * Una cuenta de estudiante de Nexus abrió el portal del equipo.
- * No se cierra su sesión (es la misma de Nexus): se le ofrece volver o entrar con otra cuenta.
+ * Una cuenta de estudiante de ASTRA Academy (cursos en línea) abrió el portal del equipo.
+ * No se cierra su sesión (es la misma de ASTRA Academy): se le ofrece volver o entrar con otra cuenta.
  */
 export default async function SinAccesoPage() {
   const supabase = await crearCliente();
@@ -18,9 +18,9 @@ export default async function SinAccesoPage() {
   if (perfil) redirect("/");
 
   return (
-    <PantallaAcceso titulo="Portal del equipo" subtitulo="Tu cuenta es de estudiante de Nexus">
+    <PantallaAcceso titulo="Portal del equipo" subtitulo="Tu cuenta es de estudiante de ASTRA Academy">
       <p className="text-sm leading-relaxed text-gris">
-        Este portal es solo para el equipo de ASTRA. Con <strong className="text-noche">{user.email}</strong> puedes seguir tus cursos en Nexus.
+        Este portal es solo para el equipo de ASTRA. Con <strong className="text-noche">{user.email}</strong> puedes seguir tus cursos en ASTRA Academy.
       </p>
       <div className="mt-6 flex flex-col gap-3">
         <a href={URL_NEXUS} className="inline-flex items-center justify-center rounded-full bg-noche px-5 py-2.5 text-sm font-medium text-white hover:bg-noche-suave">

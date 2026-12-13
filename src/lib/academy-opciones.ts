@@ -11,9 +11,22 @@ export const ESTADOS_INSCRIPCION: { clave: EstadoInscripcion; nombre: string; cl
 ];
 export const estadoInscripcion = (e: string) => ESTADOS_INSCRIPCION.find((x) => x.clave === e) ?? ESTADOS_INSCRIPCION[0];
 
+/** Los grupos juntan cursos de dos en dos (igual que ac_nivel() en la base). */
+export const NIVELES: { clave: string; nombre: string }[] = [
+  { clave: "primaria_1_2", nombre: "1° y 2° de primaria" },
+  { clave: "primaria_3_4", nombre: "3° y 4° de primaria" },
+  { clave: "primaria_5_6", nombre: "5° y 6° de primaria" },
+  { clave: "secundaria_1_2", nombre: "1° y 2° de secundaria" },
+  { clave: "secundaria_3_4", nombre: "3° y 4° de secundaria" },
+  { clave: "secundaria_5_6", nombre: "5° y 6° de secundaria" },
+];
+export const nombreNivel = (n: string | null) => NIVELES.find((x) => x.clave === n)?.nombre ?? "";
+
 export type Grupo = {
   id: string;
   programa: string;
+  colegio: string;
+  nivel: string | null;
   nombre: string;
   iniciativa_id: string | null;
   sede: string;
@@ -55,6 +68,11 @@ export type Inscripcion = {
 };
 
 export const SELECT_GRUPO = "*, mentor:perfiles!ac_grupos_mentor_id_fkey(id, nombre, email)";
+
+/** "Despertar · 3° y 4° de primaria" (o el programa, si el grupo no es de un colegio). */
+export function tituloGrupo(g: Pick<Grupo, "colegio" | "nivel" | "programa">) {
+  return g.colegio ? [g.colegio, nombreNivel(g.nivel)].filter(Boolean).join(" · ") : g.programa;
+}
 
 /** "Sábados · 9:00 a 11:00 · Sede Sopocachi · 8 a 12 años" */
 export function textoGrupo(g: Pick<Grupo, "nombre" | "dias" | "horario" | "sede" | "edad_min" | "edad_max">) {

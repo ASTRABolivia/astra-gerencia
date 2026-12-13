@@ -2,18 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { pestanaAcademy } from "@/components/academy/cabecera";
 
-/** Pestañas internas de Nexus. */
+/** Pestañas internas de los cursos en línea. */
 export function SubnavNexus({ enRevision }: { enRevision: number }) {
   const ruta = usePathname();
   const pestanas = [
     {
-      href: "/nexus",
+      href: "/cursos-en-linea",
       texto: "Cursos en línea",
-      activo: ruta === "/nexus" || ruta.startsWith("/nexus/cursos") || ruta.startsWith("/nexus/lecciones"),
+      activo: ruta === "/cursos-en-linea" || ruta.startsWith("/cursos-en-linea/cursos") || ruta.startsWith("/cursos-en-linea/lecciones"),
       cuenta: enRevision,
     },
-    { href: "/nexus/estudiantes", texto: "Estudiantes", activo: ruta.startsWith("/nexus/estudiantes") },
+    { href: "/cursos-en-linea/estudiantes", texto: "Estudiantes", activo: ruta.startsWith("/cursos-en-linea/estudiantes") },
   ];
   return (
     <nav className="flex gap-1 overflow-x-auto">
@@ -22,9 +23,7 @@ export function SubnavNexus({ enRevision }: { enRevision: number }) {
           key={p.href}
           href={p.href}
           aria-current={p.activo ? "page" : undefined}
-          className={`flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition ${
-            p.activo ? "bg-sky-400 text-noche" : "text-slate-300 hover:bg-white/10 hover:text-white"
-          }`}
+          className={pestanaAcademy(p.activo)}
         >
           {p.texto}
           {!!p.cuenta && (

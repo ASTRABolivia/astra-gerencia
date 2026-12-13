@@ -1,4 +1,5 @@
 import "server-only";
+import { nombreNivel, tituloGrupo } from "./academy-opciones";
 import { crearClienteAdmin } from "./supabase/server";
 
 /**
@@ -245,15 +246,15 @@ async function filasAcademy(): Promise<Record<(typeof PESTANAS)[number], Fila[]>
   const [{ data: ins }, { data: grupos }] = await Promise.all([
     admin
       .from("ac_inscripciones")
-      .select("*, grupo:ac_grupos!ac_inscripciones_grupo_id_fkey(programa, nombre, dias, horario, sede, mentor:perfiles!ac_grupos_mentor_id_fkey(nombre, email))")
+      .select("*, grupo:ac_grupos!ac_inscripciones_grupo_id_fkey(programa, colegio, nivel, nombre, dias, horario, sede, mentor:perfiles!ac_grupos_mentor_id_fkey(nombre, email))")
       .order("creado_en"),
-    admin.from("ac_grupos").select("*, mentor:perfiles!ac_grupos_mentor_id_fkey(nombre, email), inscritos:ac_inscripciones!ac_inscripciones_grupo_id_fkey(estado)").order("programa"),
+    admin.from("ac_grupos").select("*, mentor:perfiles!ac_grupos_mentor_id_fkey(nombre, email), inscritos:ac_inscripciones!ac_inscripciones_grupo_id_fkey(estado)").order("colegio").order("nivel"),
   ]);
-  type G = { programa: string; nombre: string; dias: string; horario: string; sede: string; mentor: { nombre: string; email: string } | null } | null;
+  type G = { programa: string; colegio: string; nivel: string | null; nombre: string; dias: string; horario: string; sede: string; mentor: { nombre: string; email: string } | null } | null;
   const mentor = (m: { nombre: string; email: string } | null | undefined) => (m ? m.nombre || m.email : "");
 
   const presencial: Fila[] = [
-    ["Fecha", "Estado", "Programa", "Grupo", "Días", "Horario", "Sede", "Mentor", "Nombres", "Apellidos", "Edad", "Fecha de nacimiento", "Colegio", "Curso", "Ciudad", "Mamá/papá/tutor", "Parentesco", "Celular (WhatsApp)", "Correo", "Salud", "Autoriza fotos", "Cómo nos conoció", "Notas", "ID"],
+    ["Fecha", "Estado", "Colegio", "Curso", "Grupo", "Nombre del grupo", "Días", "Horario", "Sede", "Mentor", "Nombres", "Apellidos", "Edad", "Fecha de nacimiento", "Ciudad", "Mamá/papá/tutor", "Parentesco", "Celular (WhatsApp)", "Correo", "Salud", "Autoriza fotos", "Cómo nos conoció", "Notas", "ID"],
   ];
   const virtual: Fila[] = [
     ["Fecha", "Nombres", "Apellidos", "Edad", "Fecha de nacimiento", "Ciudad", "Colegio", "Curso", "Mamá/papá/tutor", "Parentesco", "Celular (WhatsApp)", "Correo", "Correo de la cuenta", "Cómo nos conoció", "ID"],
@@ -262,8 +263,8 @@ async function filasAcademy(): Promise<Record<(typeof PESTANAS)[number], Fila[]>
     const g = i.grupo as unknown as G;
     if (i.modalidad === "presencial") {
       presencial.push([
-        fechaBo(i.creado_en), i.estado, g?.programa ?? i.programa, g?.nombre ?? "", g?.dias ?? "", g?.horario ?? "", g?.sede ?? "", mentor(g?.mentor),
-        i.est_nombres, i.est_apellidos, edad(i.est_fecha_nacimiento), i.est_fecha_nacimiento ?? "", i.est_colegio, i.est_curso, i.est_ciudad,
+        fechaBo(i.creado_en), i.estado, i.est_colegio, i.est_curso, g ? tituloGrupo(g) : "", g?.nombre ?? "", g?.dias ?? "", g?.horario ?? "", g?.sede ?? "", mentor(g?.mentor),
+        i.est_nombres, i.est_apellidos, edad(i.est_fecha_nacimiento), i.est_fecha_nacimiento ?? "", i.est_ciudad,
         i.es_adulto ? "(se inscribió solo/a)" : i.tut_nombre, i.tut_parentesco, i.tut_celular, i.tut_correo, i.salud, si(i.autoriza_fotos), i.como_nos_conocio, i.notas, i.id,
       ]);
     } else {
@@ -273,11 +274,11 @@ async function filasAcademy(): Promise<Record<(typeof PESTANAS)[number], Fila[]>
       ]);
     }
   }
-  const tablaGrupos: Fila[] = [["Programa", "Grupo", "Días", "Horario", "Sede", "Edades", "Cupo", "Inscritos", "Mentor", "Inicio", "Abierto"]];
+  const tablaGrupos: Fila[] = [["Colegio", "Cursos", "Programa", "Nombre del grupo", "Días", "Horario", "Sede", "Edades", "Cupo", "Inscritos", "Mentor", "Inicio", "Abierto"]];
   for (const g of grupos ?? []) {
     const inscritos = ((g.inscritos ?? []) as { estado: string }[]).filter((x) => x.estado === "asignada" || x.estado === "confirmada").length;
     const edades = g.edad_min != null || g.edad_max != null ? `${g.edad_min ?? ""}–${g.edad_max ?? ""}` : "";
-    tablaGrupos.push([g.programa, g.nombre, g.dias, g.horario, g.sede, edades, g.cupo ?? "", inscritos, mentor(g.mentor as never), g.inicio ?? "", si(g.abierto)]);
+    tablaGrupos.push([g.colegio, nombreNivel(g.nivel), g.programa, g.nombre, g.dias, g.horario, g.sede, edades, g.cupo ?? "", inscritos, mentor(g.mentor as never), g.inicio ?? "", si(g.abierto)]);
   }
   return { Presencial: presencial, Virtual: virtual, Grupos: tablaGrupos };
 }
