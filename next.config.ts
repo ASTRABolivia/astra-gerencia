@@ -28,6 +28,10 @@ const nextConfig: NextConfig = {
       { source: "/nexus", destination: "/academy", basePath: false as const, permanent: false },
       { source: "/nexus/:ruta*", destination: "/academy/:ruta*", basePath: false as const, permanent: false },
     ];
+    // La pestaña "cursos en línea" del portal ahora vive dentro de Academy.
+    nexusViejo.push(
+      { source: "/gerencia/cursos-en-linea/:ruta*", destination: "/gerencia/academy/virtual/:ruta*", basePath: false as const, permanent: false },
+    );
     if (!esProduccion) return nexusViejo;
     return [
       ...nexusViejo,

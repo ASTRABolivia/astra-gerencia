@@ -1,5 +1,6 @@
 import { Seccion } from "@/components/ui";
 import { obtenerNexus } from "@/lib/nexus";
+import { enlaceWhatsapp, type Inscripcion } from "@/lib/academy-opciones";
 import { fecha, nombreDe } from "@/lib/formato";
 
 type Fila = {
@@ -23,7 +24,13 @@ export default async function EstudiantesPage({ searchParams }: { searchParams: 
     .limit(500);
   const buscar = (q ?? "").trim().replace(/[%,()]/g, "").slice(0, 60);
   if (buscar) consulta = consulta.or(`nombre.ilike.%${buscar}%,email.ilike.%${buscar}%,ciudad.ilike.%${buscar}%`);
-  const [{ data }, { data: cursos }] = await Promise.all([consulta, supabase.from("nx_cursos").select("id, titulo")]);
+  const [{ data }, { data: cursos }, { data: formulario }] = await Promise.all([
+    consulta,
+    supabase.from("nx_cursos").select("id, titulo"),
+    // Quienes llegaron por el formulario de inscripción eligiendo "virtual" (con los datos de su familia).
+    supabase.from("ac_inscripciones").select("*").eq("modalidad", "virtual").order("creado_en", { ascending: false }).limit(300),
+  ]);
+  const familias = (formulario ?? []) as Inscripcion[];
   const estudiantes = (data ?? []) as Fila[];
   const titulo = new Map((cursos ?? []).map((c) => [c.id as string, c.titulo as string]));
 
@@ -85,6 +92,42 @@ export default async function EstudiantesPage({ searchParams }: { searchParams: 
             </tbody>
           </table>
         </div>
+      )}
+      {familias.length > 0 && (
+        <section className="mt-10">
+          <Seccion>Inscritos por el formulario ({familias.length})</Seccion>
+          <p className="mt-1 mb-4 text-sm text-gris">Eligieron cursos virtuales en astrabolivia.org/academy/inscripcion. Aquí están los datos de contacto de su familia.</p>
+          <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-linea">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-fondo text-xs uppercase tracking-wide text-gris">
+                <tr>
+                  <th className="px-4 py-3">Estudiante</th>
+                  <th className="px-4 py-3">Colegio y curso</th>
+                  <th className="px-4 py-3">Contacto</th>
+                  <th className="px-4 py-3">Fecha</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-linea">
+                {familias.map((f) => (
+                  <tr key={f.id}>
+                    <td className="px-4 py-3 font-medium text-noche">
+                      {f.est_nombres} {f.est_apellidos}
+                      <span className="block text-xs font-normal text-gris">{f.est_correo || "Cuenta del equipo"}</span>
+                    </td>
+                    <td className="px-4 py-3 text-gris">{[f.est_colegio, f.est_curso].filter(Boolean).join(" · ")}</td>
+                    <td className="px-4 py-3">
+                      <span className="block text-noche">{f.es_adulto ? "Se inscribió solo/a" : `${f.tut_nombre} (${f.tut_parentesco})`}</span>
+                      <a href={enlaceWhatsapp(f.tut_celular)} target="_blank" rel="noreferrer" className="text-xs font-semibold text-emerald-700 hover:underline">
+                        WhatsApp {f.tut_celular}
+                      </a>
+                    </td>
+                    <td className="px-4 py-3 text-gris">{fecha(f.creado_en.slice(0, 10))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
     </>
   );

@@ -4,12 +4,24 @@ import { NIVELES, type Grupo } from "@/lib/academy-opciones";
 type Persona = { id: string; nombre: string; email: string };
 
 /** Campos para crear o editar un grupo presencial. */
-export function CamposGrupo({ grupo, mentores, iniciativas, colegios = [] }: { grupo?: Grupo; mentores: Persona[]; iniciativas: { id: string; nombre: string }[]; colegios?: string[] }) {
+export function CamposGrupo({
+  grupo,
+  mentores,
+  iniciativas,
+  colegios = [],
+  colegioInicial = "",
+}: {
+  grupo?: Grupo;
+  mentores: Persona[];
+  iniciativas: { id: string; nombre: string }[];
+  colegios?: string[];
+  colegioInicial?: string;
+}) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <label className={etiqueta}>
         Colegio <span className="font-normal text-gris">(así aparece en el formulario)</span>
-        <input name="colegio" required maxLength={120} list="colegios-academy" defaultValue={grupo?.colegio} placeholder="Ej.: San Agustín" className={campo} />
+        <input name="colegio" required maxLength={120} list="colegios-academy" defaultValue={grupo?.colegio ?? colegioInicial} placeholder="Ej.: San Agustín" className={campo} />
         <datalist id="colegios-academy">
           {colegios.map((c) => (
             <option key={c} value={c} />

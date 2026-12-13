@@ -10,8 +10,8 @@ export default async function AcademyLayout({ children }: { children: React.Reac
     : { count: 0 };
   return (
     <>
-      <CabeceraAcademy antetitulo="ASTRA Academy · Educación" titulo={academy.nombre} descripcion="Inscripciones presenciales por colegio, grupos con su mentor y listas de estudiantes.">
-        <SubnavAcademy areaId={academy.id} delArea={delArea} espera={count ?? 0} />
+      <CabeceraAcademy antetitulo="ASTRA Academy · Educación" titulo={academy.nombre} descripcion={delArea ? "Colegios, grupos con su mentor, estudiantes, cursos virtuales, tareas y eventos." : "Tus grupos: estudiantes y sus notas."}>
+        <SubnavAcademy delArea={delArea} espera={count ?? 0} />
       </CabeceraAcademy>
       {children}
     </>

@@ -2,19 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { pestanaAcademy } from "@/components/academy/cabecera";
 
-/** Pestañas internas de los cursos en línea. */
+/** Pestañas internas de Academy → Cursos virtuales (sobre fondo claro). */
 export function SubnavNexus({ enRevision }: { enRevision: number }) {
   const ruta = usePathname();
   const pestanas = [
     {
-      href: "/cursos-en-linea",
-      texto: "Cursos en línea",
-      activo: ruta === "/cursos-en-linea" || ruta.startsWith("/cursos-en-linea/cursos") || ruta.startsWith("/cursos-en-linea/lecciones"),
+      href: "/academy/virtual",
+      texto: "Cursos",
+      activo: ruta === "/academy/virtual" || ruta.startsWith("/academy/virtual/cursos") || ruta.startsWith("/academy/virtual/lecciones"),
       cuenta: enRevision,
     },
-    { href: "/cursos-en-linea/estudiantes", texto: "Estudiantes", activo: ruta.startsWith("/cursos-en-linea/estudiantes") },
+    { href: "/academy/virtual/estudiantes", texto: "Estudiantes", activo: ruta.startsWith("/academy/virtual/estudiantes") },
   ];
   return (
     <nav className="flex gap-1 overflow-x-auto">
@@ -23,7 +22,9 @@ export function SubnavNexus({ enRevision }: { enRevision: number }) {
           key={p.href}
           href={p.href}
           aria-current={p.activo ? "page" : undefined}
-          className={pestanaAcademy(p.activo)}
+          className={`flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ring-1 transition ${
+            p.activo ? "bg-[#0c1225] text-white ring-[#0c1225]" : "bg-white text-noche ring-linea hover:ring-[#44ae97]"
+          }`}
         >
           {p.texto}
           {!!p.cuenta && (

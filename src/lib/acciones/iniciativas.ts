@@ -40,6 +40,7 @@ export async function crearIniciativa(areaId: string, _: Estado, fd: FormData): 
   const { error } = await supabase.from("iniciativas").insert({ ...r.datos, area_id: areaId, creado_por: perfil.id });
   if (error) return { error: "No se pudo guardar. Solo el jefe del área puede crearlas." };
   revalidatePath(`/area/${areaId}`);
+  revalidatePath("/academy/tareas");
   return { ok: `Listo: “${r.datos.nombre}” creada.` };
 }
 
@@ -51,6 +52,7 @@ export async function editarIniciativa(id: string, _: Estado, fd: FormData): Pro
   const { data } = await supabase.from("iniciativas").update({ ...r.datos, estado }).eq("id", id).select("area_id");
   if (!data?.length) return { error: "No se pudo guardar. Solo el jefe del área puede editarlas." };
   revalidatePath(`/area/${data[0].area_id}`);
+  revalidatePath("/academy/tareas");
   return { ok: "Cambios guardados." };
 }
 
@@ -59,5 +61,6 @@ export async function borrarIniciativa(id: string): Promise<Estado> {
   const { data } = await supabase.from("iniciativas").delete().eq("id", id).select("area_id");
   if (!data?.length) return { error: "Solo el jefe del área puede borrarlas." };
   revalidatePath(`/area/${data[0].area_id}`);
+  revalidatePath("/academy/tareas");
   return { ok: "Borrada. Sus tareas se conservan." };
 }

@@ -17,11 +17,12 @@ export default async function EventosAreaPage({ params }: { params: Promise<{ id
   if (area.clave === "arl") redirect("/arl/eventos");
   if (area.clave === "finanzas") redirect("/finanzas/eventos");
   if (area.clave === "marketing") redirect("/marketing/eventos");
+  if (area.clave === "academy") redirect("/academy/eventos");
   if (!estaEnArea(perfil, area.id)) redirect("/");
   return (
     <>
       <Titulo subtitulo="Talleres, cursos, entregas de certificados… Marketing los ve para preparar su contenido.">{area.nombre}</Titulo>
-      <PestanasArea areaId={area.id} activa="eventos" academy={area.clave === "academy"} />
+      <PestanasArea areaId={area.id} activa="eventos" />
       <EventosArea supabase={supabase} areaId={area.id} perfil={perfil} jefe={esJefeDe(perfil, area.id)} />
     </>
   );

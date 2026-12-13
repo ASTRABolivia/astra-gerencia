@@ -28,11 +28,7 @@ export default async function PortalLayout({ children }: { children: React.React
   // Un mentor de Academy que no es del área ve sus grupos.
   if (!areas.some((a) => a.clave === "academy")) {
     const { data: mentor } = await supabase.rpc("ac_es_mentor");
-    if (mentor === true) vistas.push({ href: "/academy/grupos", texto: "Mis grupos de Academy", punto: "bg-[#44ae97]" });
-  }
-  // Cursos en línea de ASTRA Academy (astrabolivia.org/academy): no es un área; lo gestionan el área Academy y el admin.
-  if (esAdmin(perfil) || perfil.areas.some((m) => m.area?.clave === "academy")) {
-    vistas.push({ href: "/cursos-en-linea", texto: "Academy · cursos en línea", punto: "bg-[#44ae97]" });
+    if (mentor === true) vistas.push({ href: "/academy", texto: "Mis grupos de Academy", punto: "bg-[#44ae97]" });
   }
 
   const enlaces = [

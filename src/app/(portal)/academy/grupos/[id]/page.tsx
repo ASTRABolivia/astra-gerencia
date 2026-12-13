@@ -4,11 +4,10 @@ import { CamposGrupo } from "@/components/academy/campos-grupo";
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
 import { Tarjeta } from "@/components/ui";
 import { obtenerAcademy } from "@/lib/academy";
-import { borrarGrupo, editarGrupo, guardarNotas } from "@/lib/acciones/academy";
-import { SELECT_GRUPO, edad, enlaceWhatsapp, estadoInscripcion, textoGrupo, tituloGrupo, type Grupo, type Inscripcion } from "@/lib/academy-opciones";
-import { campo } from "@/components/ui";
+import { borrarGrupo, editarGrupo } from "@/lib/acciones/academy";
+import { SELECT_GRUPO, edad, enlaceWhatsapp, estadoInscripcion, rutaColegio, textoGrupo, tituloGrupo, type Grupo, type Inscripcion } from "@/lib/academy-opciones";
 
-/** Lista de un grupo: lo que ve el mentor (estudiantes, papás y teléfonos). */
+/** Lista de un grupo (curso de un colegio): sus estudiantes, papás y teléfonos; cada nombre lleva a su perfil. */
 export default async function ListaGrupo({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase, academy, jefe } = await obtenerAcademy();
@@ -23,12 +22,28 @@ export default async function ListaGrupo({ params }: { params: Promise<{ id: str
       : Promise.resolve({ data: [] }),
   ]);
   const alumnos = (data ?? []) as Inscripcion[];
+  const { data: notasData } = alumnos.length
+    ? await supabase.from("ac_notas").select("inscripcion_id, calificacion").in("inscripcion_id", alumnos.map((a) => a.id))
+    : { data: [] };
+  const notas = (notasData ?? []) as { inscripcion_id: string; calificacion: number | null }[];
+  const resumenNotas = (id: string) => {
+    const de = notas.filter((x) => x.inscripcion_id === id);
+    if (!de.length) return null;
+    const conNota = de.filter((x) => x.calificacion != null);
+    const promedio = conNota.length ? Math.round(conNota.reduce((t, x) => t + Number(x.calificacion), 0) / conNota.length) : null;
+    return (
+      <span className="rounded-full bg-[#e8f5f1] px-2.5 py-1 text-xs font-semibold text-[#2f8a76]" title="Notas de los mentores">
+        {de.length} {de.length === 1 ? "nota" : "notas"}
+        {promedio != null && ` · promedio ${promedio}`}
+      </span>
+    );
+  };
   const conSalud = alumnos.filter((a) => a.salud).length;
   const sinFotos = alumnos.filter((a) => !a.autoriza_fotos).length;
 
   return (
     <div className="space-y-6">
-      <Link href="/academy/grupos" className="text-sm font-semibold text-rojo hover:underline">← Grupos</Link>
+      <Link href={rutaColegio(grupo.colegio)} className="text-sm font-semibold text-rojo hover:underline">← {grupo.colegio || "Colegios"}</Link>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="titulo-astra text-2xl">{tituloGrupo(grupo)}</h2>
@@ -57,12 +72,15 @@ export default async function ListaGrupo({ params }: { params: Promise<{ id: str
                 return (
                   <li key={a.id} className="p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <p className="font-semibold text-noche">
+                      <Link href={`/academy/estudiantes/${a.id}`} className="font-semibold text-noche hover:text-[#2f8a76] hover:underline">
                         <span className="mr-2 text-gris">{n + 1}.</span>
                         {a.est_apellidos}, {a.est_nombres}
                         {anios != null && <span className="font-normal text-gris"> · {anios} años</span>}
-                      </p>
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${est.clase}`}>{est.nombre}</span>
+                      </Link>
+                      <span className="flex items-center gap-2">
+                        {resumenNotas(a.id)}
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${est.clase}`}>{est.nombre}</span>
+                      </span>
                     </div>
                     <p className="mt-1 text-sm text-gris">
                       {a.es_adulto ? "Se inscribió solo/a" : `${a.tut_nombre}${a.tut_parentesco ? ` (${a.tut_parentesco})` : ""}`} ·{" "}
@@ -75,13 +93,6 @@ export default async function ListaGrupo({ params }: { params: Promise<{ id: str
                       {a.salud && <span className="rounded-full bg-[#f7e3e1] px-2.5 py-1 text-[#8a2a24]">Salud: {a.salud}</span>}
                       {!a.autoriza_fotos && <span className="rounded-full bg-fondo px-2.5 py-1 text-gris">Sin fotos</span>}
                     </p>
-                    <details className="mt-2">
-                      <summary className="cursor-pointer text-xs font-semibold text-rojo">Notas{a.notas && " · tiene notas"}</summary>
-                      <Formulario accion={guardarNotas.bind(null, a.id)} className="mt-2 space-y-2">
-                        <textarea name="notas" rows={2} defaultValue={a.notas} maxLength={1000} className={campo} />
-                        <Boton variante="secundario" className="text-xs">Guardar nota</Boton>
-                      </Formulario>
-                    </details>
                   </li>
                 );
               })}

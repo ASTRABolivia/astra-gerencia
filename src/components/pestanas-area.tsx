@@ -1,10 +1,9 @@
 import Link from "next/link";
 
-/** Pestañas de la vista general de un área: Resumen y Eventos (y, en Academy, inscripciones y grupos). */
-export function PestanasArea({ areaId, activa, academy = false }: { areaId: string; activa: "resumen" | "eventos"; academy?: boolean }) {
+/** Pestañas de la vista general de un área: Resumen y Eventos. */
+export function PestanasArea({ areaId, activa }: { areaId: string; activa: "resumen" | "eventos" }) {
   const pestanas = [
-    ...(academy ? [{ clave: "inscripciones", href: "/academy", texto: "Inscripciones y grupos" } as const] : []),
-    { clave: "resumen", href: `/area/${areaId}`, texto: "Tareas y talleres" },
+    { clave: "resumen", href: `/area/${areaId}`, texto: "Resumen" },
     { clave: "eventos", href: `/area/${areaId}/eventos`, texto: "Eventos" },
   ] as const;
   return (

@@ -69,6 +69,9 @@ export type Inscripcion = {
 
 export const SELECT_GRUPO = "*, mentor:perfiles!ac_grupos_mentor_id_fkey(id, nombre, email)";
 
+/** Página de un colegio en la vista Academy. */
+export const rutaColegio = (colegio: string) => `/academy/colegios/${encodeURIComponent(colegio.trim() || "Sin colegio")}`;
+
 /** "Despertar · 3° y 4° de primaria" (o el programa, si el grupo no es de un colegio). */
 export function tituloGrupo(g: Pick<Grupo, "colegio" | "nivel" | "programa">) {
   return g.colegio ? [g.colegio, nombreNivel(g.nivel)].filter(Boolean).join(" · ") : g.programa;

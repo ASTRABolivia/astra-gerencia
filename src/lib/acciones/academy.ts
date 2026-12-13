@@ -115,3 +115,73 @@ export async function ubicarPendientes(): Promise<Estado> {
   listo();
   return { ok: data ? `Se ubicaron ${data} inscripciones en un grupo.` : "No hay grupo con cupo para quienes esperan." };
 }
+
+// ---------- Perfil del estudiante: notas de los mentores ----------
+
+function datosNota(fd: FormData) {
+  const titulo = texto(fd, "titulo", 120);
+  const fechaNota = texto(fd, "fecha", 10);
+  const crudo = texto(fd, "calificacion", 6).replace(",", ".");
+  const calificacion = crudo === "" ? null : Number(crudo);
+  if (!titulo) return { error: "Escribe qué se evaluó (ej.: Lanzamiento del cohete de agua)." } as const;
+  if (calificacion != null && (!Number.isFinite(calificacion) || calificacion < 0 || calificacion > 100)) return { error: "La nota va de 0 a 100." } as const;
+  if (fechaNota && !/^\d{4}-\d{2}-\d{2}$/.test(fechaNota)) return { error: "Revisa la fecha." } as const;
+  return { d: { titulo, calificacion, comentario: texto(fd, "comentario", 2000), ...(fechaNota ? { fecha: fechaNota } : {}) } } as const;
+}
+
+/** El mentor del grupo (o alguien del área Academy) anota una nota en el perfil del estudiante. */
+export async function crearNota(inscripcionId: string, _: Estado, fd: FormData): Promise<Estado> {
+  const { supabase } = await obtenerAcademy();
+  const r = datosNota(fd);
+  if ("error" in r) return { error: r.error };
+  const { error } = await supabase.from("ac_notas").insert({ inscripcion_id: inscripcionId, ...r.d });
+  if (error) return { error: "No se pudo guardar la nota. Solo el mentor del grupo o el área Academy pueden anotar." };
+  revalidatePath(`/academy/estudiantes/${inscripcionId}`);
+  revalidatePath("/academy/grupos", "layout");
+  return { ok: "Nota guardada." };
+}
+
+export async function editarNota(id: string, _: Estado, fd: FormData): Promise<Estado> {
+  const { supabase } = await obtenerAcademy();
+  const r = datosNota(fd);
+  if ("error" in r) return { error: r.error };
+  const { data, error } = await supabase.from("ac_notas").update(r.d).eq("id", id).select("inscripcion_id");
+  if (error || !data?.length) return { error: "No se pudo cambiar. Solo quien la escribió o el jefe de Academy la cambian." };
+  revalidatePath(`/academy/estudiantes/${data[0].inscripcion_id}`);
+  return { ok: "Nota actualizada." };
+}
+
+export async function borrarNota(id: string): Promise<Estado> {
+  const { supabase } = await obtenerAcademy();
+  const { data, error } = await supabase.from("ac_notas").delete().eq("id", id).select("inscripcion_id");
+  if (error || !data?.length) return { error: "No se pudo borrar. Solo quien la escribió o el jefe de Academy la borran." };
+  revalidatePath(`/academy/estudiantes/${data[0].inscripcion_id}`);
+  return { ok: "Nota borrada." };
+}
+
+/** El jefe de Academy corrige los datos del estudiante o de su familia. */
+export async function editarEstudiante(id: string, _: Estado, fd: FormData): Promise<Estado> {
+  const { supabase, jefe } = await obtenerAcademy();
+  if (!jefe) return { error: "Solo el jefe de Academy corrige los datos." };
+  const d = {
+    est_nombres: texto(fd, "est_nombres", 80),
+    est_apellidos: texto(fd, "est_apellidos", 80),
+    est_fecha_nacimiento: texto(fd, "est_fecha_nacimiento", 10) || null,
+    est_colegio: texto(fd, "est_colegio", 120),
+    est_curso: texto(fd, "est_curso", 60),
+    est_ciudad: texto(fd, "est_ciudad", 80),
+    tut_nombre: texto(fd, "tut_nombre", 120),
+    tut_parentesco: texto(fd, "tut_parentesco", 30),
+    tut_celular: texto(fd, "tut_celular", 30),
+    tut_correo: texto(fd, "tut_correo").toLowerCase(),
+    salud: texto(fd, "salud", 500),
+    autoriza_fotos: fd.get("autoriza_fotos") === "on",
+  };
+  if (!d.est_nombres || !d.est_apellidos) return { error: "Escribe nombres y apellidos." };
+  if (d.tut_celular.replace(/\D/g, "").length < 7) return { error: "Revisa el celular." };
+  const { error } = await supabase.from("ac_inscripciones").update(d).eq("id", id);
+  if (error) return { error: "No se pudo guardar." };
+  listo();
+  revalidatePath(`/academy/estudiantes/${id}`);
+  return { ok: "Datos guardados." };
+}
