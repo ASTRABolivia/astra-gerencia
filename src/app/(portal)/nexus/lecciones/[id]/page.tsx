@@ -1,19 +1,19 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { SubirArchivo } from "@/components/academy/subir-archivo";
+import { SubirArchivo } from "@/components/nexus/subir-archivo";
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
 import { Seccion, Tarjeta, campo, etiqueta } from "@/components/ui";
-import { gestionaCurso, obtenerAcademy } from "@/lib/academy";
-import { SELECT_LECCION, TIPOS_LECCION, URL_ACADEMY, idYoutube, urlReproductor, type Leccion, type Recurso } from "@/lib/academy-opciones";
-import { agregarEnlace, borrarLeccion, borrarRecurso, editarLeccion, registrarArchivo } from "@/lib/acciones/academy";
+import { gestionaCurso, obtenerNexus } from "@/lib/nexus";
+import { SELECT_LECCION, TIPOS_LECCION, URL_NEXUS, idYoutube, urlReproductor, type Leccion, type Recurso } from "@/lib/nexus-opciones";
+import { agregarEnlace, borrarLeccion, borrarRecurso, editarLeccion, registrarArchivo } from "@/lib/acciones/nexus";
 
 export default async function LeccionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { supabase } = await obtenerAcademy();
+  const { supabase } = await obtenerNexus();
   const { data } = await supabase
-    .from("aca_lecciones")
-    .select(`${SELECT_LECCION}, curso:aca_cursos(id, slug, titulo), modulo:aca_modulos(titulo), contenido:aca_lecciones_contenido(texto, youtube_url)`)
+    .from("nx_lecciones")
+    .select(`${SELECT_LECCION}, curso:nx_cursos(id, slug, titulo), modulo:nx_modulos(titulo), contenido:nx_lecciones_contenido(texto, youtube_url)`)
     .eq("id", id)
     .maybeSingle();
   if (!data) notFound();
@@ -22,14 +22,14 @@ export default async function LeccionPage({ params }: { params: Promise<{ id: st
     modulo: { titulo: string };
     contenido: { texto: string; youtube_url: string | null } | null;
   };
-  if (!(await gestionaCurso(leccion.curso.id))) redirect(`/academy/cursos/${leccion.curso.id}`);
-  const { data: rec } = await supabase.from("aca_recursos").select("id, leccion_id, nombre, archivo_path, enlace").eq("leccion_id", id).order("creado_en");
+  if (!(await gestionaCurso(leccion.curso.id))) redirect(`/nexus/cursos/${leccion.curso.id}`);
+  const { data: rec } = await supabase.from("nx_recursos").select("id, leccion_id, nombre, archivo_path, enlace").eq("leccion_id", id).order("creado_en");
   const recursos = (rec ?? []) as Recurso[];
   const video = idYoutube(leccion.contenido?.youtube_url);
 
   return (
     <>
-      <Link href={`/academy/cursos/${leccion.curso.id}`} className="text-sm font-semibold text-rojo hover:underline">
+      <Link href={`/nexus/cursos/${leccion.curso.id}`} className="text-sm font-semibold text-rojo hover:underline">
         ← {leccion.curso.titulo}
       </Link>
       <div className="mt-3 mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -37,7 +37,7 @@ export default async function LeccionPage({ params }: { params: Promise<{ id: st
           <p className="text-sm font-medium text-rojo">{leccion.modulo.titulo}</p>
           <h2 className="titulo-astra mt-1 text-3xl">{leccion.titulo}</h2>
         </div>
-        <a href={`${URL_ACADEMY}/cursos/${leccion.curso.slug}/${leccion.id}`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-rojo hover:underline">
+        <a href={`${URL_NEXUS}/cursos/${leccion.curso.slug}/${leccion.id}`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-rojo hover:underline">
           Ver como estudiante ↗
         </a>
       </div>
@@ -72,7 +72,7 @@ export default async function LeccionPage({ params }: { params: Promise<{ id: st
               </label>
               <p className="mt-1.5 text-xs text-gris">
                 Súbelo al canal de ASTRA Bolivia como <strong>«No listado»</strong> (así no aparece en el canal ni en búsquedas) y pega aquí el enlace del botón
-                «Compartir». El estudiante lo ve dentro de Academy.
+                «Compartir». El estudiante lo ve dentro de Nexus.
               </p>
             </div>
             {video && (
@@ -114,7 +114,7 @@ export default async function LeccionPage({ params }: { params: Promise<{ id: st
                 ))}
               </ul>
             )}
-            <SubirArchivo bucket="academy-materiales" cursoId={leccion.curso.id} maxMb={50} texto="Subir archivo (hasta 50 MB)" alSubir={registrarArchivo.bind(null, leccion.id)} />
+            <SubirArchivo bucket="nexus-materiales" cursoId={leccion.curso.id} maxMb={50} texto="Subir archivo (hasta 50 MB)" alSubir={registrarArchivo.bind(null, leccion.id)} />
             <Formulario accion={agregarEnlace.bind(null, leccion.id)} className="mt-5 flex flex-col gap-3 border-t border-linea pt-5">
               <label className={etiqueta}>
                 Nombre del enlace

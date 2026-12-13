@@ -1,4 +1,4 @@
-import { tema, urlPortada } from "@/lib/academy-opciones";
+import { tema, urlPortada } from "@/lib/nexus-opciones";
 
 /** Portada del curso: la foto subida, o un planeta dibujado con el color de su tema. */
 export function Portada({ curso, className = "h-40" }: { curso: { titulo: string; tema: string; portada_path: string | null }; className?: string }) {

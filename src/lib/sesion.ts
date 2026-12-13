@@ -15,7 +15,7 @@ export const obtenerSesion = cache(async (opciones?: { permitirCambioClave?: boo
     supabase.from("perfiles").select("*").eq("id", user.id).single(),
     supabase.from("miembros_area").select(SELECT_MIEMBROS).eq("perfil_id", user.id),
   ]);
-  // Sin perfil = cuenta de estudiante de Academy: se le avisa sin cerrar su sesión (la comparte con Academy).
+  // Sin perfil = cuenta de estudiante de Nexus: se le avisa sin cerrar su sesión (la comparte con Nexus).
   if (!data) redirect("/sin-acceso");
   if (!data.activo) redirect("/salir?motivo=inactivo");
   const perfil = { ...data, areas: (areas ?? []) as unknown as MiembroArea[] } as Perfil;

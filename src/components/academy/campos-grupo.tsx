@@ -1,0 +1,74 @@
+import { campo, etiqueta } from "@/components/ui";
+import type { Grupo } from "@/lib/academy-opciones";
+
+type Persona = { id: string; nombre: string; email: string };
+
+/** Campos para crear o editar un grupo presencial. */
+export function CamposGrupo({ grupo, mentores, iniciativas }: { grupo?: Grupo; mentores: Persona[]; iniciativas: { id: string; nombre: string }[] }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <label className={`${etiqueta} sm:col-span-2`}>
+        Programa <span className="font-normal text-gris">(así aparece en el formulario)</span>
+        <input name="programa" required maxLength={120} defaultValue={grupo?.programa} placeholder="Ej.: Cohetería nivel 1" className={campo} />
+      </label>
+      <label className={etiqueta}>
+        Nombre del grupo <span className="font-normal text-gris">(opcional)</span>
+        <input name="nombre" maxLength={60} defaultValue={grupo?.nombre} placeholder="Ej.: Grupo A" className={campo} />
+      </label>
+      <label className={etiqueta}>
+        Mentor
+        <select name="mentor_id" defaultValue={grupo?.mentor_id ?? ""} className={campo}>
+          <option value="">Sin mentor todavía</option>
+          {mentores.map((m) => (
+            <option key={m.id} value={m.id}>{m.nombre || m.email}</option>
+          ))}
+        </select>
+      </label>
+      <label className={etiqueta}>
+        Días
+        <input name="dias" maxLength={60} defaultValue={grupo?.dias} placeholder="Ej.: Sábados" className={campo} />
+      </label>
+      <label className={etiqueta}>
+        Horario
+        <input name="horario" maxLength={60} defaultValue={grupo?.horario} placeholder="Ej.: 9:00 a 11:00" className={campo} />
+      </label>
+      <label className={etiqueta}>
+        Sede
+        <input name="sede" maxLength={80} defaultValue={grupo?.sede} placeholder="Ej.: Sopocachi" className={campo} />
+      </label>
+      <label className={etiqueta}>
+        Empieza el <span className="font-normal text-gris">(opcional)</span>
+        <input name="inicio" type="date" defaultValue={grupo?.inicio ?? ""} className={campo} />
+      </label>
+      <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+        <label className={etiqueta}>
+          Edad mínima
+          <input name="edad_min" type="number" min={3} max={99} defaultValue={grupo?.edad_min ?? ""} className={campo} />
+        </label>
+        <label className={etiqueta}>
+          Edad máxima
+          <input name="edad_max" type="number" min={3} max={99} defaultValue={grupo?.edad_max ?? ""} className={campo} />
+        </label>
+        <label className={etiqueta}>
+          Cupo
+          <input name="cupo" type="number" min={1} max={500} defaultValue={grupo?.cupo ?? ""} className={campo} />
+        </label>
+      </div>
+      {iniciativas.length > 0 && (
+        <label className={`${etiqueta} sm:col-span-2`}>
+          Taller o curso del área <span className="font-normal text-gris">(opcional)</span>
+          <select name="iniciativa_id" defaultValue={grupo?.iniciativa_id ?? ""} className={campo}>
+            <option value="">Ninguno</option>
+            {iniciativas.map((i) => (
+              <option key={i.id} value={i.id}>{i.nombre}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label className="flex items-start gap-2.5 text-sm text-noche sm:col-span-2">
+        <input type="checkbox" name="abierto" defaultChecked={grupo?.abierto ?? true} className="mt-0.5 size-4 accent-noche" />
+        <span>Inscripciones abiertas (aparece en el formulario de Nexus)</span>
+      </label>
+    </div>
+  );
+}

@@ -18,7 +18,7 @@ export function SubirArchivo({
   texto,
   alSubir,
 }: {
-  bucket: "academy-materiales" | "academy-portadas";
+  bucket: "nexus-materiales" | "nexus-portadas";
   cursoId: string;
   aceptar?: string;
   maxMb: number;

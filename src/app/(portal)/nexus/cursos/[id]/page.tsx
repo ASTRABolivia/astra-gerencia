@@ -1,22 +1,22 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CamposCurso } from "@/components/academy/campos-curso";
-import { Portada } from "@/components/academy/portada";
-import { SubirArchivo } from "@/components/academy/subir-archivo";
+import { CamposCurso } from "@/components/nexus/campos-curso";
+import { Portada } from "@/components/nexus/portada";
+import { SubirArchivo } from "@/components/nexus/subir-archivo";
 import { Boton, BotonAccion, BotonConfirmar, Formulario } from "@/components/formulario";
 import { Barra, Seccion, Tarjeta, campo, etiqueta } from "@/components/ui";
-import { obtenerAcademy } from "@/lib/academy";
+import { obtenerNexus } from "@/lib/nexus";
 import {
   SELECT_TEMARIO,
   TIPOS_LECCION,
-  URL_ACADEMY,
+  URL_NEXUS,
   estadoCurso,
   idYoutube,
   ordenarTemario,
   textoTipo,
   type CursoConTemario,
   type EstadoCurso,
-} from "@/lib/academy-opciones";
+} from "@/lib/nexus-opciones";
 import {
   borrarCurso,
   borrarModulo,
@@ -30,7 +30,7 @@ import {
   quitarDocente,
   renombrarModulo,
   sumarDocente,
-} from "@/lib/acciones/academy";
+} from "@/lib/acciones/nexus";
 import { fecha, nombreDe } from "@/lib/formato";
 
 const chico = "[&_button]:!px-3 [&_button]:!py-1.5 [&_button]:text-xs";
@@ -38,12 +38,12 @@ const chico = "[&_button]:!px-3 [&_button]:!py-1.5 [&_button]:text-xs";
 export default async function CursoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { supabase, perfil, jefe, academy } = await obtenerAcademy();
+  const { supabase, perfil, jefe, academy } = await obtenerNexus();
 
   const [{ data }, { data: docData }, { data: contenidos }] = await Promise.all([
-    supabase.from("aca_cursos").select(SELECT_TEMARIO).eq("id", id).maybeSingle(),
-    supabase.from("aca_curso_docentes").select("perfil_id, persona:perfiles(nombre, email)").eq("curso_id", id),
-    supabase.from("aca_lecciones_contenido").select("leccion_id, youtube_url").eq("curso_id", id),
+    supabase.from("nx_cursos").select(SELECT_TEMARIO).eq("id", id).maybeSingle(),
+    supabase.from("nx_curso_docentes").select("perfil_id, persona:perfiles(nombre, email)").eq("curso_id", id),
+    supabase.from("nx_lecciones_contenido").select("leccion_id, youtube_url").eq("curso_id", id),
   ]);
   if (!data) notFound();
   const curso = ordenarTemario(data as unknown as CursoConTemario);
@@ -52,18 +52,18 @@ export default async function CursoPage({ params }: { params: Promise<{ id: stri
   const conVideo = new Set((contenidos ?? []).filter((c) => idYoutube(c.youtube_url)).map((c) => c.leccion_id as string));
   const lecciones = curso.modulos.flatMap((m) => m.lecciones);
   const e = estadoCurso(curso.estado);
-  const verComoEstudiante = `${URL_ACADEMY}/cursos/${curso.slug}`;
+  const verComoEstudiante = `${URL_NEXUS}/cursos/${curso.slug}`;
 
   // Inscritos con su avance (la base solo los muestra a quien gestiona el curso).
   const [{ data: avData }, { data: iniData }, { data: miembros }, { data: admins }] = await Promise.all([
-    gestiona ? supabase.from("aca_avance").select("estudiante_id, inscrito_en, completado_en, lecciones, completadas").eq("curso_id", id).order("inscrito_en", { ascending: false }) : Promise.resolve({ data: [] }),
+    gestiona ? supabase.from("nx_avance").select("estudiante_id, inscrito_en, completado_en, lecciones, completadas").eq("curso_id", id).order("inscrito_en", { ascending: false }) : Promise.resolve({ data: [] }),
     supabase.from("iniciativas").select("id, nombre").eq("area_id", academy.id).eq("tipo", "curso").order("nombre"),
     jefe ? supabase.from("miembros_area").select("persona:perfiles!inner(id, nombre, email, activo)").eq("area_id", academy.id).eq("persona.activo", true) : Promise.resolve({ data: [] }),
     jefe ? supabase.from("perfiles").select("id, nombre, email").eq("rol", "admin").eq("activo", true) : Promise.resolve({ data: [] }),
   ]);
   const avance = (avData ?? []) as { estudiante_id: string; inscrito_en: string; completado_en: string | null; lecciones: number; completadas: number }[];
   const { data: alumnosData } = avance.length
-    ? await supabase.from("aca_estudiantes").select("id, nombre, email, ciudad").in("id", avance.map((a) => a.estudiante_id))
+    ? await supabase.from("nx_estudiantes").select("id, nombre, email, ciudad").in("id", avance.map((a) => a.estudiante_id))
     : { data: [] };
   const alumnos = new Map((alumnosData ?? []).map((a) => [a.id as string, a as { id: string; nombre: string; email: string; ciudad: string | null }]));
   const candidatos = new Map<string, { id: string; nombre: string; email: string }>();
@@ -85,7 +85,7 @@ export default async function CursoPage({ params }: { params: Promise<{ id: stri
 
   return (
     <>
-      <Link href="/academy" className="text-sm font-semibold text-rojo hover:underline">
+      <Link href="/nexus" className="text-sm font-semibold text-rojo hover:underline">
         ← Cursos en línea
       </Link>
       <div className="mt-3 mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -155,7 +155,7 @@ export default async function CursoPage({ params }: { params: Promise<{ id: stri
                     <li key={l.id} className="flex items-center gap-3 px-4 py-2">
                       <span className="w-6 text-center text-xs font-bold tabular-nums text-gris">{li + 1}</span>
                       {gestiona ? (
-                        <Link href={`/academy/lecciones/${l.id}`} className="min-w-0 flex-1 py-1.5 text-sm font-medium text-noche hover:text-rojo">
+                        <Link href={`/nexus/lecciones/${l.id}`} className="min-w-0 flex-1 py-1.5 text-sm font-medium text-noche hover:text-rojo">
                           {l.titulo}
                           <span className="ml-2 text-xs font-normal text-gris">
                             {textoTipo(l.tipo)}
@@ -272,7 +272,7 @@ export default async function CursoPage({ params }: { params: Promise<{ id: stri
               <>
                 <p className="mt-3 text-xs text-gris">Si no subes una foto, se dibuja un planeta con el color del tema. JPG, PNG o WebP, hasta 5 MB, horizontal.</p>
                 <div className="mt-3 flex flex-wrap items-start gap-2">
-                  <SubirArchivo bucket="academy-portadas" cursoId={curso.id} aceptar="image/jpeg,image/png,image/webp" maxMb={5} texto={curso.portada_path ? "Cambiar foto" : "Subir foto"} alSubir={fijarPortada.bind(null, curso.id)} />
+                  <SubirArchivo bucket="nexus-portadas" cursoId={curso.id} aceptar="image/jpeg,image/png,image/webp" maxMb={5} texto={curso.portada_path ? "Cambiar foto" : "Subir foto"} alSubir={fijarPortada.bind(null, curso.id)} />
                   {curso.portada_path && (
                     <BotonAccion accion={fijarPortada.bind(null, curso.id, null)} variante="peligro">
                       Quitar foto
@@ -289,7 +289,7 @@ export default async function CursoPage({ params }: { params: Promise<{ id: stri
               <Formulario accion={editarCurso.bind(null, curso.id)} className="flex flex-col gap-4">
                 <CamposCurso curso={curso} iniciativas={iniData ?? []} />
                 <label className={etiqueta}>
-                  Dirección <span className="font-normal text-gris">(astrabolivia.org/academy/cursos/…)</span>
+                  Dirección <span className="font-normal text-gris">(astrabolivia.org/nexus/cursos/…)</span>
                   <input name="slug" defaultValue={curso.slug} required className={campo} />
                 </label>
                 {jefe && (

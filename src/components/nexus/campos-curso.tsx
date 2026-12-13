@@ -1,5 +1,5 @@
 import { campo, etiqueta } from "@/components/ui";
-import { NIVELES, TEMAS, type Curso } from "@/lib/academy-opciones";
+import { NIVELES, TEMAS, type Curso } from "@/lib/nexus-opciones";
 
 /** Campos compartidos para crear y editar un curso. */
 export function CamposCurso({ curso, iniciativas }: { curso?: Curso; iniciativas: { id: string; nombre: string }[] }) {

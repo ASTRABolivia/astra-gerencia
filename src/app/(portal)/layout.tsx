@@ -25,6 +25,15 @@ export default async function PortalLayout({ children }: { children: React.React
     texto: a.clave === "arl" ? "ARL Investigación" : a.clave === "finanzas" ? "Finanzas" : a.nombre,
     punto: PUNTOS[a.clave ?? ""] ?? "bg-dorado/70",
   }));
+  // Un mentor de Academy que no es del área ve sus grupos.
+  if (!areas.some((a) => a.clave === "academy")) {
+    const { data: mentor } = await supabase.rpc("ac_es_mentor");
+    if (mentor === true) vistas.push({ href: "/academy/grupos", texto: "Mis grupos de Academy", punto: "bg-sky-400" });
+  }
+  // Nexus (cursos en línea) no es un área: lo gestionan el área Academy y el admin.
+  if (esAdmin(perfil) || perfil.areas.some((m) => m.area?.clave === "academy")) {
+    vistas.push({ href: "/nexus", texto: "Nexus · cursos en línea", punto: "bg-cyan-300" });
+  }
 
   const enlaces = [
     { href: "/", texto: "Inicio" },

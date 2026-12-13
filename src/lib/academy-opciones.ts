@@ -1,132 +1,80 @@
-// Opciones y utilidades de Academy que también usa el navegador (sin código de servidor).
+// Inscripciones y grupos presenciales de Academy: textos y utilidades que también usa el navegador.
 
-export type EstadoCurso = "borrador" | "revision" | "publicado" | "archivado";
-export type Nivel = "basico" | "intermedio" | "avanzado";
-export type TipoLeccion = "video" | "lectura" | "reto";
+export type EstadoInscripcion = "nueva" | "asignada" | "confirmada" | "espera" | "baja";
 
-export type Curso = {
+export const ESTADOS_INSCRIPCION: { clave: EstadoInscripcion; nombre: string; clase: string }[] = [
+  { clave: "nueva", nombre: "Nueva", clase: "bg-sky-100 text-sky-900" },
+  { clave: "asignada", nombre: "Con grupo, por confirmar", clase: "bg-amber-100 text-amber-900" },
+  { clave: "confirmada", nombre: "Confirmada", clase: "bg-emerald-100 text-emerald-900" },
+  { clave: "espera", nombre: "En espera de grupo", clase: "bg-[#f7e3e1] text-[#8a2a24]" },
+  { clave: "baja", nombre: "Baja", clase: "bg-slate-100 text-slate-600" },
+];
+export const estadoInscripcion = (e: string) => ESTADOS_INSCRIPCION.find((x) => x.clave === e) ?? ESTADOS_INSCRIPCION[0];
+
+export type Grupo = {
   id: string;
-  slug: string;
-  titulo: string;
-  resumen: string;
-  descripcion: string;
-  tema: string;
-  nivel: Nivel;
-  duracion_texto: string;
-  portada_path: string | null;
-  estado: EstadoCurso;
-  destacado: boolean;
+  programa: string;
+  nombre: string;
   iniciativa_id: string | null;
-  creado_por: string | null;
-  publicado_en: string | null;
+  sede: string;
+  dias: string;
+  horario: string;
+  edad_min: number | null;
+  edad_max: number | null;
+  cupo: number | null;
+  inicio: string | null;
+  mentor_id: string | null;
+  abierto: boolean;
+  mentor?: { id: string; nombre: string; email: string } | null;
+};
+
+export type Inscripcion = {
+  id: string;
+  modalidad: "presencial" | "virtual";
+  estado: EstadoInscripcion;
+  est_nombres: string;
+  est_apellidos: string;
+  est_fecha_nacimiento: string | null;
+  est_colegio: string;
+  est_curso: string;
+  est_ciudad: string;
+  est_correo: string;
+  es_adulto: boolean;
+  tut_nombre: string;
+  tut_parentesco: string;
+  tut_celular: string;
+  tut_correo: string;
+  programa: string;
+  grupo_preferido_id: string | null;
+  como_nos_conocio: string;
+  salud: string;
+  autoriza_fotos: boolean;
+  grupo_id: string | null;
+  notas: string;
   creado_en: string;
 };
 
-export type Leccion = {
-  id: string;
-  modulo_id: string;
-  curso_id: string;
-  titulo: string;
-  tipo: TipoLeccion;
-  duracion_min: number | null;
-  vista_previa: boolean;
-  orden: number;
-};
-export type Modulo = { id: string; curso_id: string; titulo: string; orden: number; lecciones: Leccion[] };
-export type CursoConTemario = Curso & { modulos: Modulo[] };
-export type Recurso = { id: string; leccion_id: string; nombre: string; archivo_path: string | null; enlace: string | null };
+export const SELECT_GRUPO = "*, mentor:perfiles!ac_grupos_mentor_id_fkey(id, nombre, email)";
 
-export const SELECT_CURSO =
-  "id, slug, titulo, resumen, descripcion, tema, nivel, duracion_texto, portada_path, estado, destacado, iniciativa_id, creado_por, publicado_en, creado_en";
-export const SELECT_LECCION = "id, modulo_id, curso_id, titulo, tipo, duracion_min, vista_previa, orden";
-export const SELECT_TEMARIO = `${SELECT_CURSO}, modulos:aca_modulos(id, curso_id, titulo, orden, lecciones:aca_lecciones(${SELECT_LECCION}))`;
-
-/** Ordena módulos y lecciones por su campo `orden`. */
-export function ordenarTemario<T extends { modulos: Modulo[] }>(curso: T): T {
-  const modulos = [...(curso.modulos ?? [])]
-    .sort((a, b) => a.orden - b.orden)
-    .map((m) => ({ ...m, lecciones: [...(m.lecciones ?? [])].sort((a, b) => a.orden - b.orden) }));
-  return { ...curso, modulos };
+/** "Sábados · 9:00 a 11:00 · Sede Sopocachi · 8 a 12 años" */
+export function textoGrupo(g: Pick<Grupo, "nombre" | "dias" | "horario" | "sede" | "edad_min" | "edad_max">) {
+  const edades =
+    g.edad_min != null && g.edad_max != null ? `${g.edad_min} a ${g.edad_max} años` : g.edad_min != null ? `desde ${g.edad_min} años` : g.edad_max != null ? `hasta ${g.edad_max} años` : "";
+  return [g.nombre, g.dias, g.horario, g.sede && `Sede ${g.sede}`, edades].filter(Boolean).join(" · ") || "Horario por confirmar";
 }
 
-export const TEMAS: { clave: string; nombre: string; fondo: string; planeta: string }[] = [
-  { clave: "astronomia", nombre: "Astronomía", fondo: "#141a45", planeta: "#f6d18b" },
-  { clave: "coheteria", nombre: "Cohetería", fondo: "#000422", planeta: "#c53f2f" },
-  { clave: "planetaria", nombre: "Ciencias planetarias", fondo: "#141a45", planeta: "#d9653b" },
-  { clave: "astrobiologia", nombre: "Astrobiología", fondo: "#0b2a3a", planeta: "#3fb6a8" },
-  { clave: "fisica", nombre: "Física", fondo: "#000422", planeta: "#e4e6ee" },
-  { clave: "satelites", nombre: "Satélites", fondo: "#141a45", planeta: "#5b7bd5" },
-  { clave: "otro", nombre: "Otros temas", fondo: "#141a45", planeta: "#b5403a" },
-];
-export const tema = (clave: string) => TEMAS.find((t) => t.clave === clave) ?? TEMAS[TEMAS.length - 1];
-
-export const NIVELES: { clave: Nivel; nombre: string }[] = [
-  { clave: "basico", nombre: "Básico" },
-  { clave: "intermedio", nombre: "Intermedio" },
-  { clave: "avanzado", nombre: "Avanzado" },
-];
-export const textoNivel = (n: string) => NIVELES.find((x) => x.clave === n)?.nombre ?? n;
-
-export const TIPOS_LECCION: { clave: TipoLeccion; nombre: string }[] = [
-  { clave: "video", nombre: "Video" },
-  { clave: "lectura", nombre: "Lectura" },
-  { clave: "reto", nombre: "Reto práctico" },
-];
-export const textoTipo = (t: string) => TIPOS_LECCION.find((x) => x.clave === t)?.nombre ?? t;
-
-export const ESTADOS_CURSO: { clave: EstadoCurso; nombre: string; clase: string; detalle: string }[] = [
-  { clave: "borrador", nombre: "Borrador", clase: "bg-[#fdf1d9] text-noche", detalle: "Solo lo ve el equipo del curso." },
-  { clave: "revision", nombre: "En revisión", clase: "bg-sky-100 text-sky-900", detalle: "Espera el visto bueno del jefe de Academy." },
-  { clave: "publicado", nombre: "Publicado", clase: "bg-emerald-100 text-emerald-800", detalle: "Está en el catálogo: cualquiera puede inscribirse." },
-  { clave: "archivado", nombre: "Archivado", clase: "bg-slate-200 text-slate-700", detalle: "Ya no está en el catálogo; sus inscritos lo siguen viendo." },
-];
-export const estadoCurso = (e: string) => ESTADOS_CURSO.find((x) => x.clave === e) ?? ESTADOS_CURSO[0];
-
-/** "Marte: geología de otro mundo" → "marte-geologia-de-otro-mundo" */
-export function crearSlug(texto: string) {
-  return texto
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 70)
-    .replace(/-+$/g, "");
+export function edad(f: string | null): number | null {
+  if (!f) return null;
+  const [a, m, d] = f.split("-").map(Number);
+  const hoy = new Date(new Date().toLocaleString("en-US", { timeZone: "America/La_Paz" }));
+  let n = hoy.getFullYear() - a;
+  if (hoy.getMonth() + 1 < m || (hoy.getMonth() + 1 === m && hoy.getDate() < d)) n--;
+  return n;
 }
 
-/**
- * Saca el id de un video de YouTube de cualquier enlace habitual:
- * youtu.be/ID, youtube.com/watch?v=ID, /embed/ID, /shorts/ID, /live/ID.
- */
-export function idYoutube(enlace: string | null | undefined): string | null {
-  if (!enlace) return null;
-  let u: URL;
-  try {
-    u = new URL(enlace.trim());
-  } catch {
-    return null;
-  }
-  const host = u.hostname.replace(/^www\.|^m\./, "");
-  let id: string | null = null;
-  if (host === "youtu.be") id = u.pathname.slice(1).split("/")[0];
-  else if (host === "youtube.com" || host === "youtube-nocookie.com") {
-    if (u.pathname === "/watch") id = u.searchParams.get("v");
-    else {
-      const [, tipo, valor] = u.pathname.split("/");
-      if (["embed", "shorts", "live", "v"].includes(tipo)) id = valor;
-    }
-  }
-  return id && /^[A-Za-z0-9_-]{6,20}$/.test(id) ? id : null;
+/** Enlace de WhatsApp (Bolivia: a los celulares de 8 dígitos se les agrega 591). */
+export function enlaceWhatsapp(celular: string, mensaje = "") {
+  let n = celular.replace(/\D/g, "");
+  if (n.length === 8 && /^[67]/.test(n)) n = `591${n}`;
+  return `https://wa.me/${n}${mensaje ? `?text=${encodeURIComponent(mensaje)}` : ""}`;
 }
-
-/** Reproductor de YouTube sin cookies de seguimiento y sin videos sugeridos de otros canales. */
-export const urlReproductor = (id: string) => `https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1`;
-
-/** URL pública de una portada (bucket academy-portadas). */
-export function urlPortada(path: string | null) {
-  if (!path) return null;
-  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/academy-portadas/${path}`;
-}
-
-/** Dirección del portal de estudiantes (para los enlaces "Ver como estudiante"). */
-export const URL_ACADEMY = (process.env.NEXT_PUBLIC_URL_ACADEMY ?? "/academy").replace(/\/$/, "");

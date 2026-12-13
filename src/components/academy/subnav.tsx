@@ -3,20 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-/** Pestañas internas de Academy. */
-export function SubnavAcademy({ areaId, enRevision }: { areaId: string; enRevision: number }) {
+/** Pestañas de la vista Academy. Un mentor de fuera del área solo ve sus grupos. */
+export function SubnavAcademy({ areaId, delArea, espera }: { areaId: string; delArea: boolean; espera: number }) {
   const ruta = usePathname();
-  const pestanas = [
-    {
-      href: "/academy",
-      texto: "Cursos en línea",
-      activo: ruta === "/academy" || ruta.startsWith("/academy/cursos") || ruta.startsWith("/academy/lecciones"),
-      cuenta: enRevision,
-    },
-    { href: "/academy/estudiantes", texto: "Estudiantes", activo: ruta.startsWith("/academy/estudiantes") },
-    { href: `/area/${areaId}`, texto: "Tareas y talleres", activo: false },
-    { href: `/area/${areaId}/eventos`, texto: "Eventos", activo: false },
-  ];
+  const pestanas = delArea
+    ? [
+        { href: "/academy", texto: "Inscripciones", activo: ruta === "/academy", cuenta: espera },
+        { href: "/academy/grupos", texto: "Grupos y listas", activo: ruta.startsWith("/academy/grupos") },
+        { href: `/area/${areaId}`, texto: "Tareas y talleres", activo: false },
+        { href: `/area/${areaId}/eventos`, texto: "Eventos", activo: false },
+      ]
+    : [{ href: "/academy/grupos", texto: "Mis grupos", activo: true }];
   return (
     <nav className="flex gap-1 overflow-x-auto">
       {pestanas.map((p) => (
@@ -29,8 +26,8 @@ export function SubnavAcademy({ areaId, enRevision }: { areaId: string; enRevisi
           }`}
         >
           {p.texto}
-          {!!p.cuenta && (
-            <span className="rounded-full bg-dorado px-1.5 text-[11px] font-bold text-noche" title="Cursos esperando tu visto bueno">
+          {!!("cuenta" in p && p.cuenta) && (
+            <span className="rounded-full bg-dorado px-1.5 text-[11px] font-bold text-noche" title="Inscripciones nuevas o en espera de grupo">
               {p.cuenta}
             </span>
           )}

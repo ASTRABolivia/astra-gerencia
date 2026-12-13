@@ -1,7 +1,9 @@
-import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
+import { Boton, BotonAccion, BotonConfirmar, Formulario } from "@/components/formulario";
 import { Avatar, Tarjeta, Titulo, campo, etiqueta } from "@/components/ui";
+import { desconectarGoogle, respaldarAhora } from "@/lib/acciones/google";
 import { agregarPersona, cambiarAcceso, cambiarAjustes, editarPersona, restablecerClave } from "@/lib/acciones/equipo";
-import { ROLES_AREA, nombreDe } from "@/lib/formato";
+import { ROLES_AREA, fechaHora, nombreDe } from "@/lib/formato";
+import { DOMINIO_GOOGLE, estadoGoogle, googleConfigurado } from "@/lib/google";
 import { exigirAdmin } from "@/lib/sesion";
 import { MAX_AREAS, SELECT_MIEMBROS, type Area, type Perfil } from "@/lib/tipos";
 
@@ -45,13 +47,15 @@ function CamposRol({ persona, areas }: { persona?: Perfil; areas: Pick<Area, "id
   );
 }
 
-export default async function EquipoPage() {
+export default async function EquipoPage({ searchParams }: { searchParams: Promise<{ google?: string; detalle?: string }> }) {
+  const aviso = await searchParams;
   const { supabase, perfil: yo } = await exigirAdmin();
   const [{ data: personasData }, { data: areasData }, { data: ajustes }] = await Promise.all([
     supabase.from("perfiles").select(`*, areas:miembros_area(${SELECT_MIEMBROS})`).order("activo", { ascending: false }).order("nombre"),
     supabase.from("areas").select("id, nombre").order("nombre"),
     supabase.from("ajustes").select("miembros_pueden_crear_areas").eq("id", 1).maybeSingle(),
   ]);
+  const google = await estadoGoogle();
   const personas = (personasData ?? []) as unknown as Perfil[];
   const areas = (areasData ?? []) as Pick<Area, "id" | "nombre">[];
 
@@ -156,6 +160,46 @@ export default async function EquipoPage() {
               <CamposRol areas={areas} />
               <Boton className="w-full">Agregar al equipo</Boton>
             </Formulario>
+          </Tarjeta>
+
+          <Tarjeta>
+            <h2 id="google" className="titulo-astra mb-1 scroll-mt-6 text-sm tracking-wide">Google Drive y Sheets</h2>
+            <p className="mb-4 text-xs text-gris">Respaldo de las inscripciones de Academy y carpetas del portal en el Drive de ASTRA.</p>
+            {aviso.google === "ok" && <p className="mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">¡Google quedó conectado! Ya se crearon las carpetas y la hoja de respaldo.</p>}
+            {aviso.google === "cancelado" && <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">Cancelaste el permiso en Google. Puedes intentarlo de nuevo.</p>}
+            {aviso.google === "error" && <p className="mb-3 rounded-xl bg-[#f7e3e1] px-3 py-2 text-sm text-[#8a2a24]">No se pudo conectar: {aviso.detalle || "intenta de nuevo."}</p>}
+            {!googleConfigurado() ? (
+              <p className="text-sm text-gris">
+                Falta configurar Google en Vercel (<code className="text-xs">GOOGLE_CLIENT_ID</code> y <code className="text-xs">GOOGLE_CLIENT_SECRET</code>) y volver a desplegar.
+              </p>
+            ) : google ? (
+              <div className="space-y-3 text-sm">
+                <p className="text-noche">
+                  Conectado con <strong>{google.cuenta}</strong>
+                </p>
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  {google.carpeta && <a href={google.carpeta} target="_blank" rel="noreferrer" className="font-semibold text-rojo hover:underline">Carpeta «Portal ASTRA» ↗</a>}
+                  {google.hoja && <a href={google.hoja} target="_blank" rel="noreferrer" className="font-semibold text-rojo hover:underline">Hoja de inscripciones ↗</a>}
+                </div>
+                <p className="text-xs text-gris">
+                  {google.ultimoRespaldo ? `Último respaldo: ${fechaHora(google.ultimoRespaldo)}` : "Todavía no hay respaldo."}
+                  {google.ultimoError && <span className="mt-1 block text-[#8a2a24]">Último problema: {google.ultimoError}</span>}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <BotonAccion accion={respaldarAhora} variante="secundario">Respaldar ahora</BotonAccion>
+                  <BotonConfirmar accion={desconectarGoogle} pregunta="¿Desconectar Google? El portal dejará de copiar datos al Drive (lo que ya está allí se queda).">
+                    Desconectar
+                  </BotonConfirmar>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3 text-sm">
+                <p className="text-gris">Entra con la cuenta de ASTRA (@{DOMINIO_GOOGLE}) y acepta los permisos. El portal solo verá las carpetas y hojas que él mismo cree.</p>
+                <a href="/gerencia/google/conectar" className="inline-flex min-h-11 items-center rounded-full bg-noche px-5 text-sm font-semibold text-white hover:bg-noche-suave">
+                  Conectar con Google
+                </a>
+              </div>
+            )}
           </Tarjeta>
 
           <Tarjeta>

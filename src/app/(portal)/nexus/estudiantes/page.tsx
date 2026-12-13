@@ -1,5 +1,5 @@
 import { Seccion } from "@/components/ui";
-import { obtenerAcademy } from "@/lib/academy";
+import { obtenerNexus } from "@/lib/nexus";
 import { fecha, nombreDe } from "@/lib/formato";
 
 type Fila = {
@@ -15,15 +15,15 @@ type Fila = {
 /** Estudiantes: el jefe ve a todos; cada docente, a los inscritos en sus cursos (lo filtra la base). */
 export default async function EstudiantesPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
-  const { supabase, jefe } = await obtenerAcademy();
+  const { supabase, jefe } = await obtenerNexus();
   let consulta = supabase
-    .from("aca_estudiantes")
-    .select("id, nombre, email, ciudad, institucion, creado_en, inscripciones:aca_inscripciones(curso_id, completado_en)")
+    .from("nx_estudiantes")
+    .select("id, nombre, email, ciudad, institucion, creado_en, inscripciones:nx_inscripciones(curso_id, completado_en)")
     .order("creado_en", { ascending: false })
     .limit(500);
   const buscar = (q ?? "").trim().replace(/[%,()]/g, "").slice(0, 60);
   if (buscar) consulta = consulta.or(`nombre.ilike.%${buscar}%,email.ilike.%${buscar}%,ciudad.ilike.%${buscar}%`);
-  const [{ data }, { data: cursos }] = await Promise.all([consulta, supabase.from("aca_cursos").select("id, titulo")]);
+  const [{ data }, { data: cursos }] = await Promise.all([consulta, supabase.from("nx_cursos").select("id, titulo")]);
   const estudiantes = (data ?? []) as Fila[];
   const titulo = new Map((cursos ?? []).map((c) => [c.id as string, c.titulo as string]));
 
@@ -44,7 +44,7 @@ export default async function EstudiantesPage({ searchParams }: { searchParams: 
       </div>
       {estudiantes.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-gris">
-          {buscar ? "Nadie coincide con esa búsqueda." : "Todavía no hay estudiantes. Se registran solos en el portal de Academy."}
+          {buscar ? "Nadie coincide con esa búsqueda." : "Todavía no hay estudiantes. Se registran solos en Nexus."}
         </p>
       ) : (
         <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-linea">

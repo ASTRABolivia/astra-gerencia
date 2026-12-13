@@ -1713,33 +1713,29 @@ grant all on public.inv_categorias, public.inv_subcategorias, public.inv_ambient
 
 
 -- =====================================================================
--- V4.0 (12 dic 2026) · ASTRA Academy: cursos en línea en la MISMA base del portal
+-- V4.1 (13 dic 2026) · Los cursos en línea pasan a llamarse NEXUS (astrabolivia.org/nexus)
 --
--- Una sola base (este proyecto de Supabase) para:
---   · el Portal de Gerencia (equipo, por invitación),
---   · el Portal Academy (estudiantes, se registran solos),
---   · y, más adelante, la app móvil (usará estas mismas tablas y permisos).
+-- Decisión de Victor: Nexus es la plataforma pública de cursos en línea (abierta a todos, gratis por ahora).
+-- "Academy" queda para el área del portal interno (inscripciones presenciales, grupos, mentores, pagos).
+-- Para que no se confundan, las tablas de V4.0 (aca_*, todavía vacías) se reemplazan por nx_*
+-- y los buckets academy-* por nexus-*.
 --
 -- Quién es quién (todos están en auth.users):
---   · Equipo     → fila en public.perfiles (como siempre; solo el admin la activa).
---   · Estudiante → fila en public.aca_estudiantes. NO tiene perfil, así que no ve nada del portal de gerencia.
---   · Una persona del equipo puede además inscribirse como estudiante (se crea su fila en aca_estudiantes).
---
--- Quién gestiona Academy:
---   · Jefe de Academy y admin: todo (crean, editan, publican, archivan, nombran docentes).
+--   · Equipo     → fila en public.perfiles (cuentas creadas desde Equipo, con portal = 'gerencia').
+--   · Estudiante de Nexus → fila en public.nx_estudiantes. NO tiene perfil: no ve nada del portal interno.
+-- Quién gestiona Nexus (por ahora, el área Academy):
+--   · Jefe de Academy y admin: todo (publican, archivan, nombran docentes).
 --   · Miembros del área Academy: crean cursos y editan los que enseñan; los envían a revisión.
---   · Videos, etapa 1 (demo): YouTube "No listado". El enlace va en aca_lecciones_contenido.youtube_url,
---     que solo leen los inscritos (o todos, en lecciones de vista previa). El video se ve dentro del portal.
---   · Videos, etapa 2: Bunny Stream (aca_videos + aca_lecciones.video_id). La base guarda solo el id del video
---     en Bunny y su estado; el enlace para verlo lo firma el servidor y solo se entrega a quien puede ver la lección.
+-- Videos: etapa 1 YouTube "No listado" (nx_lecciones_contenido.youtube_url); etapa 2 Bunny (nx_videos).
 --
--- Requiere V3 (áreas por clave). Se puede ejecutar más de una vez sin romper nada.
+-- Se puede ejecutar más de una vez sin romper nada.
 -- =====================================================================
+
 
 -- ---------------------------------------------------------------------
 -- 1. Estudiantes
 -- ---------------------------------------------------------------------
-create table if not exists public.aca_estudiantes (
+create table if not exists public.nx_estudiantes (
   id              uuid primary key references auth.users(id) on delete cascade,
   email           text not null,
   nombre          text not null default '',
@@ -1753,7 +1749,7 @@ create table if not exists public.aca_estudiantes (
 );
 
 -- Toda cuenta nueva: si la crea el admin desde Equipo (portal = 'gerencia') nace como perfil del equipo, desactivado;
--- cualquier otra (registro desde Academy o desde la app) nace como estudiante.
+-- cualquier otra (registro desde Nexus o desde la app) nace como estudiante.
 create or replace function public.crear_perfil() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -1762,7 +1758,7 @@ begin
     values (new.id, new.email, coalesce(new.raw_user_meta_data->>'nombre', ''))
     on conflict (id) do nothing;
   else
-    insert into aca_estudiantes (id, email, nombre)
+    insert into nx_estudiantes (id, email, nombre)
     values (new.id, coalesce(new.email, ''), left(trim(coalesce(new.raw_user_meta_data->>'nombre', '')), 120))
     on conflict (id) do nothing;
   end if;
@@ -1770,22 +1766,22 @@ begin
 end $$;
 
 -- Si cambia el correo en auth, se actualiza en la ficha del estudiante.
-create or replace function public.aca_sincronizar_email() returns trigger
+create or replace function public.nx_sincronizar_email() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if new.email is distinct from old.email then
-    update aca_estudiantes set email = coalesce(new.email, '') where id = new.id;
+    update nx_estudiantes set email = coalesce(new.email, '') where id = new.id;
   end if;
   return new;
 end $$;
-drop trigger if exists aca_sincronizar_email on auth.users;
-create trigger aca_sincronizar_email after update of email on auth.users
-  for each row execute function public.aca_sincronizar_email();
+drop trigger if exists nx_sincronizar_email on auth.users;
+create trigger nx_sincronizar_email after update of email on auth.users
+  for each row execute function public.nx_sincronizar_email();
 
 -- ---------------------------------------------------------------------
 -- 2. Cursos y contenido
 -- ---------------------------------------------------------------------
-create table if not exists public.aca_cursos (
+create table if not exists public.nx_cursos (
   id             uuid primary key default gen_random_uuid(),
   slug           text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
   titulo         text not null check (char_length(trim(titulo)) between 2 and 140),
@@ -1795,36 +1791,36 @@ create table if not exists public.aca_cursos (
     check (tema in ('astronomia', 'coheteria', 'planetaria', 'astrobiologia', 'fisica', 'satelites', 'otro')),
   nivel          text not null default 'basico' check (nivel in ('basico', 'intermedio', 'avanzado')),
   duracion_texto text not null default '',     -- "4 semanas"
-  portada_path   text,                         -- en el bucket academy-portadas: <curso_id>/<archivo>
+  portada_path   text,                         -- en el bucket nexus-portadas: <curso_id>/<archivo>
   estado         text not null default 'borrador' check (estado in ('borrador', 'revision', 'publicado', 'archivado')),
   destacado      boolean not null default false,
   gratuito       boolean not null default true, -- para cuando haya cursos de pago
-  iniciativa_id  uuid references public.iniciativas(id) on delete set null, -- vínculo con "Cursos" del área Academy
+  iniciativa_id  uuid references public.iniciativas(id) on delete set null, -- vínculo con una iniciativa del área Academy
   creado_por     uuid references public.perfiles(id) on delete set null,
   publicado_en   timestamptz,
   creado_en      timestamptz not null default now(),
   actualizado_en timestamptz not null default now()
 );
-create index if not exists aca_cursos_estado_idx on public.aca_cursos (estado, destacado desc, publicado_en desc);
+create index if not exists nx_cursos_estado_idx on public.nx_cursos (estado, destacado desc, publicado_en desc);
 
-create table if not exists public.aca_curso_docentes (
-  curso_id  uuid not null references public.aca_cursos(id) on delete cascade,
+create table if not exists public.nx_curso_docentes (
+  curso_id  uuid not null references public.nx_cursos(id) on delete cascade,
   perfil_id uuid not null references public.perfiles(id) on delete cascade,
   primary key (curso_id, perfil_id)
 );
 
-create table if not exists public.aca_modulos (
+create table if not exists public.nx_modulos (
   id       uuid primary key default gen_random_uuid(),
-  curso_id uuid not null references public.aca_cursos(id) on delete cascade,
+  curso_id uuid not null references public.nx_cursos(id) on delete cascade,
   titulo   text not null check (char_length(trim(titulo)) between 1 and 140),
   orden    int not null default 0
 );
-create index if not exists aca_modulos_curso_idx on public.aca_modulos (curso_id, orden);
+create index if not exists nx_modulos_curso_idx on public.nx_modulos (curso_id, orden);
 
 -- Videos subidos a Bunny Stream (uno por archivo subido; una lección apunta a uno).
-create table if not exists public.aca_videos (
+create table if not exists public.nx_videos (
   id             uuid primary key default gen_random_uuid(),
-  curso_id       uuid not null references public.aca_cursos(id) on delete cascade,
+  curso_id       uuid not null references public.nx_cursos(id) on delete cascade,
   bunny_video_id text not null unique,          -- "guid" del video en la biblioteca de Bunny
   titulo         text not null default '',
   estado         text not null default 'subiendo' check (estado in ('subiendo', 'procesando', 'listo', 'error')),
@@ -1833,184 +1829,184 @@ create table if not exists public.aca_videos (
   creado_en      timestamptz not null default now(),
   actualizado_en timestamptz not null default now()
 );
-create index if not exists aca_videos_curso_idx on public.aca_videos (curso_id);
+create index if not exists nx_videos_curso_idx on public.nx_videos (curso_id);
 
 -- Datos de la lección que ve cualquiera en el temario (título, tipo, duración).
-create table if not exists public.aca_lecciones (
+create table if not exists public.nx_lecciones (
   id           uuid primary key default gen_random_uuid(),
-  modulo_id    uuid not null references public.aca_modulos(id) on delete cascade,
-  curso_id     uuid not null references public.aca_cursos(id) on delete cascade, -- lo llena un trigger
+  modulo_id    uuid not null references public.nx_modulos(id) on delete cascade,
+  curso_id     uuid not null references public.nx_cursos(id) on delete cascade, -- lo llena un trigger
   titulo       text not null check (char_length(trim(titulo)) between 1 and 160),
   tipo         text not null default 'video' check (tipo in ('video', 'lectura', 'reto')),
-  video_id     uuid references public.aca_videos(id) on delete set null,
+  video_id     uuid references public.nx_videos(id) on delete set null,
   duracion_min int check (duracion_min is null or duracion_min between 0 and 600),
   vista_previa boolean not null default false, -- se ve sin inscribirse
   orden        int not null default 0
 );
-create index if not exists aca_lecciones_modulo_idx on public.aca_lecciones (modulo_id, orden);
-create index if not exists aca_lecciones_curso_idx on public.aca_lecciones (curso_id);
+create index if not exists nx_lecciones_modulo_idx on public.nx_lecciones (modulo_id, orden);
+create index if not exists nx_lecciones_curso_idx on public.nx_lecciones (curso_id);
 
 -- Lo que solo ven los inscritos (o todos, si la lección es de vista previa): el texto.
-create table if not exists public.aca_lecciones_contenido (
-  leccion_id  uuid primary key references public.aca_lecciones(id) on delete cascade,
-  curso_id    uuid not null references public.aca_cursos(id) on delete cascade, -- lo llena un trigger
+create table if not exists public.nx_lecciones_contenido (
+  leccion_id  uuid primary key references public.nx_lecciones(id) on delete cascade,
+  curso_id    uuid not null references public.nx_cursos(id) on delete cascade, -- lo llena un trigger
   texto       text not null default '',
   youtube_url text                              -- alternativa a Bunny (video de YouTube no listado)
 );
 
-create table if not exists public.aca_recursos (
+create table if not exists public.nx_recursos (
   id           uuid primary key default gen_random_uuid(),
-  leccion_id   uuid not null references public.aca_lecciones(id) on delete cascade,
-  curso_id     uuid not null references public.aca_cursos(id) on delete cascade, -- lo llena un trigger
+  leccion_id   uuid not null references public.nx_lecciones(id) on delete cascade,
+  curso_id     uuid not null references public.nx_cursos(id) on delete cascade, -- lo llena un trigger
   nombre       text not null check (char_length(trim(nombre)) between 1 and 160),
-  archivo_path text,                            -- en el bucket academy-materiales: <curso_id>/<archivo>
+  archivo_path text,                            -- en el bucket nexus-materiales: <curso_id>/<archivo>
   tamano_bytes bigint,
   enlace       text,
   creado_en    timestamptz not null default now(),
   check ((archivo_path is null) <> (enlace is null))
 );
-create index if not exists aca_recursos_leccion_idx on public.aca_recursos (leccion_id);
+create index if not exists nx_recursos_leccion_idx on public.nx_recursos (leccion_id);
 
 -- ---------------------------------------------------------------------
 -- 3. Inscripciones y avance
 -- ---------------------------------------------------------------------
-create table if not exists public.aca_inscripciones (
-  estudiante_id uuid not null references public.aca_estudiantes(id) on delete cascade,
-  curso_id      uuid not null references public.aca_cursos(id) on delete cascade,
+create table if not exists public.nx_inscripciones (
+  estudiante_id uuid not null references public.nx_estudiantes(id) on delete cascade,
+  curso_id      uuid not null references public.nx_cursos(id) on delete cascade,
   origen        text not null default 'web' check (origen in ('web', 'app', 'equipo')),
   creado_en     timestamptz not null default now(),
   completado_en timestamptz,                    -- se llena solo al completar todas las lecciones
   primary key (estudiante_id, curso_id)
 );
-create index if not exists aca_inscripciones_curso_idx on public.aca_inscripciones (curso_id);
+create index if not exists nx_inscripciones_curso_idx on public.nx_inscripciones (curso_id);
 
-create table if not exists public.aca_progreso (
-  estudiante_id  uuid not null references public.aca_estudiantes(id) on delete cascade,
-  leccion_id     uuid not null references public.aca_lecciones(id) on delete cascade,
-  curso_id       uuid not null references public.aca_cursos(id) on delete cascade, -- lo llena un trigger
+create table if not exists public.nx_progreso (
+  estudiante_id  uuid not null references public.nx_estudiantes(id) on delete cascade,
+  leccion_id     uuid not null references public.nx_lecciones(id) on delete cascade,
+  curso_id       uuid not null references public.nx_cursos(id) on delete cascade, -- lo llena un trigger
   posicion_seg   int not null default 0 check (posicion_seg >= 0), -- para seguir el video donde quedó (web o app)
   completada_en  timestamptz,
   actualizado_en timestamptz not null default now(),
   primary key (estudiante_id, leccion_id)
 );
-create index if not exists aca_progreso_curso_idx on public.aca_progreso (estudiante_id, curso_id);
+create index if not exists nx_progreso_curso_idx on public.nx_progreso (estudiante_id, curso_id);
 
 -- ---------------------------------------------------------------------
 -- 4. Funciones de permisos
 -- ---------------------------------------------------------------------
--- Jefe de Academy (o admin)
-create or replace function public.aca_jefe() returns boolean
+-- Jefe de Academy (o admin): gestiona Nexus
+create or replace function public.nx_jefe() returns boolean
 language sql stable security definer set search_path = public as $$
   select coalesce(jefe_de(area_por_clave('academy')), false)
 $$;
 
 -- Del área Academy (o admin): puede crear cursos
-create or replace function public.aca_equipo() returns boolean
+create or replace function public.nx_equipo() returns boolean
 language sql stable security definer set search_path = public as $$
   select coalesce(en_area(area_por_clave('academy')), false)
 $$;
 
 -- Puede editar este curso: jefe/admin, o docente del curso que sigue en el área Academy
-create or replace function public.aca_gestiona_curso(c uuid) returns boolean
+create or replace function public.nx_gestiona_curso(c uuid) returns boolean
 language sql stable security definer set search_path = public as $$
-  select aca_jefe() or (aca_equipo() and exists (
-    select 1 from aca_curso_docentes d where d.curso_id = c and d.perfil_id = auth.uid()))
+  select nx_jefe() or (nx_equipo() and exists (
+    select 1 from nx_curso_docentes d where d.curso_id = c and d.perfil_id = auth.uid()))
 $$;
 
-create or replace function public.aca_es_estudiante() returns boolean
+create or replace function public.nx_es_estudiante() returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from aca_estudiantes where id = auth.uid())
+  select exists (select 1 from nx_estudiantes where id = auth.uid())
 $$;
 
-create or replace function public.aca_inscrito(c uuid) returns boolean
+create or replace function public.nx_inscrito(c uuid) returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from aca_inscripciones where curso_id = c and estudiante_id = auth.uid())
+  select exists (select 1 from nx_inscripciones where curso_id = c and estudiante_id = auth.uid())
 $$;
 
-create or replace function public.aca_estado(c uuid) returns text
+create or replace function public.nx_estado(c uuid) returns text
 language sql stable security definer set search_path = public as $$
-  select estado from aca_cursos where id = c
+  select estado from nx_cursos where id = c
 $$;
 
 -- El curso se ve: publicado; archivado solo para sus inscritos; cualquier estado para quien lo gestiona
-create or replace function public.aca_curso_visible(c uuid) returns boolean
+create or replace function public.nx_curso_visible(c uuid) returns boolean
 language sql stable security definer set search_path = public as $$
-  select coalesce(aca_estado(c) = 'publicado', false)
-      or (coalesce(aca_estado(c) = 'archivado', false) and aca_inscrito(c))
-      or aca_gestiona_curso(c)
+  select coalesce(nx_estado(c) = 'publicado', false)
+      or (coalesce(nx_estado(c) = 'archivado', false) and nx_inscrito(c))
+      or nx_gestiona_curso(c)
 $$;
 
 -- Puede ver el contenido de la lección (texto, materiales, video)
-create or replace function public.aca_puede_ver_leccion(l uuid) returns boolean
+create or replace function public.nx_puede_ver_leccion(l uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (
-    select 1 from aca_lecciones x
+    select 1 from nx_lecciones x
     where x.id = l
-      and (aca_gestiona_curso(x.curso_id)
-           or (aca_curso_visible(x.curso_id) and (aca_inscrito(x.curso_id) or x.vista_previa)))
+      and (nx_gestiona_curso(x.curso_id)
+           or (nx_curso_visible(x.curso_id) and (nx_inscrito(x.curso_id) or x.vista_previa)))
   )
 $$;
 
 -- El id de Bunny del video de una lección, solo si quien pregunta puede verla y el video está listo.
 -- Lo usa el servidor (web o app) para firmar el enlace del reproductor.
-create or replace function public.aca_video_de_leccion(l uuid) returns text
+create or replace function public.nx_video_de_leccion(l uuid) returns text
 language sql stable security definer set search_path = public as $$
   select v.bunny_video_id
-  from aca_lecciones x join aca_videos v on v.id = x.video_id
-  where x.id = l and v.estado = 'listo' and aca_puede_ver_leccion(l)
+  from nx_lecciones x join nx_videos v on v.id = x.video_id
+  where x.id = l and v.estado = 'listo' and nx_puede_ver_leccion(l)
 $$;
 
 -- El docente ve la ficha de los estudiantes inscritos en sus cursos
-create or replace function public.aca_alumno_de_mis_cursos(e uuid) returns boolean
+create or replace function public.nx_alumno_de_mis_cursos(e uuid) returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from aca_inscripciones i where i.estudiante_id = e and aca_gestiona_curso(i.curso_id))
+  select exists (select 1 from nx_inscripciones i where i.estudiante_id = e and nx_gestiona_curso(i.curso_id))
 $$;
 
 -- ---------------------------------------------------------------------
 -- 5. Triggers
 -- ---------------------------------------------------------------------
-create or replace function public.aca_tocar() returns trigger
+create or replace function public.nx_tocar() returns trigger
 language plpgsql set search_path = public as $$
 begin
   new.actualizado_en := now();
   return new;
 end $$;
 
-drop trigger if exists aca_estudiantes_tocar on public.aca_estudiantes;
-create trigger aca_estudiantes_tocar before update on public.aca_estudiantes
-  for each row execute function public.aca_tocar();
-drop trigger if exists aca_videos_tocar on public.aca_videos;
-create trigger aca_videos_tocar before update on public.aca_videos
-  for each row execute function public.aca_tocar();
+drop trigger if exists nx_estudiantes_tocar on public.nx_estudiantes;
+create trigger nx_estudiantes_tocar before update on public.nx_estudiantes
+  for each row execute function public.nx_tocar();
+drop trigger if exists nx_videos_tocar on public.nx_videos;
+create trigger nx_videos_tocar before update on public.nx_videos
+  for each row execute function public.nx_tocar();
 
 -- El estudiante no cambia su id ni su correo (el correo se cambia en la cuenta y se sincroniza solo).
-create or replace function public.aca_proteger_estudiante() returns trigger
+create or replace function public.nx_proteger_estudiante() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   -- (pg_trigger_depth() > 1: el cambio viene de la sincronización con auth.users, se permite)
-  if auth.uid() is not null and not aca_jefe() and pg_trigger_depth() <= 1
+  if auth.uid() is not null and not nx_jefe() and pg_trigger_depth() <= 1
      and (new.id is distinct from old.id or new.email is distinct from old.email) then
     raise exception 'El correo se cambia desde la cuenta.';
   end if;
   return new;
 end $$;
-drop trigger if exists aca_proteger_estudiante on public.aca_estudiantes;
-create trigger aca_proteger_estudiante before update on public.aca_estudiantes
-  for each row execute function public.aca_proteger_estudiante();
+drop trigger if exists nx_proteger_estudiante on public.nx_estudiantes;
+create trigger nx_proteger_estudiante before update on public.nx_estudiantes
+  for each row execute function public.nx_proteger_estudiante();
 
 -- Cursos: el creador no se falsea; solo jefe/admin publica, archiva o despublica.
-create or replace function public.aca_antes_de_curso() returns trigger
+create or replace function public.nx_antes_de_curso() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if tg_op = 'INSERT' then
     new.creado_por := coalesce(auth.uid(), new.creado_por);
-    if auth.uid() is not null and not aca_jefe() and new.estado not in ('borrador', 'revision') then
+    if auth.uid() is not null and not nx_jefe() and new.estado not in ('borrador', 'revision') then
       raise exception 'Solo el jefe de Academy puede publicar o archivar cursos.';
     end if;
   else
     new.creado_por := old.creado_por;
     new.creado_en := old.creado_en;
-    if auth.uid() is not null and not aca_jefe() and new.estado is distinct from old.estado
+    if auth.uid() is not null and not nx_jefe() and new.estado is distinct from old.estado
        and (new.estado in ('publicado', 'archivado') or old.estado in ('publicado', 'archivado')) then
       raise exception 'Solo el jefe de Academy puede publicar, despublicar o archivar cursos.';
     end if;
@@ -2021,91 +2017,91 @@ begin
   new.actualizado_en := now();
   return new;
 end $$;
-drop trigger if exists aca_antes_de_curso on public.aca_cursos;
-create trigger aca_antes_de_curso before insert or update on public.aca_cursos
-  for each row execute function public.aca_antes_de_curso();
+drop trigger if exists nx_antes_de_curso on public.nx_cursos;
+create trigger nx_antes_de_curso before insert or update on public.nx_cursos
+  for each row execute function public.nx_antes_de_curso();
 
 -- Quien crea el curso queda como su docente.
-create or replace function public.aca_al_crear_curso() returns trigger
+create or replace function public.nx_al_crear_curso() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is not null and exists (select 1 from perfiles where id = auth.uid()) then
-    insert into aca_curso_docentes (curso_id, perfil_id) values (new.id, auth.uid()) on conflict do nothing;
+    insert into nx_curso_docentes (curso_id, perfil_id) values (new.id, auth.uid()) on conflict do nothing;
   end if;
   return new;
 end $$;
-drop trigger if exists aca_al_crear_curso on public.aca_cursos;
-create trigger aca_al_crear_curso after insert on public.aca_cursos
-  for each row execute function public.aca_al_crear_curso();
+drop trigger if exists nx_al_crear_curso on public.nx_cursos;
+create trigger nx_al_crear_curso after insert on public.nx_cursos
+  for each row execute function public.nx_al_crear_curso();
 
 -- Módulos: orden al final si no se indica; no cambian de curso.
-create or replace function public.aca_antes_de_modulo() returns trigger
+create or replace function public.nx_antes_de_modulo() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if tg_op = 'INSERT' and coalesce(new.orden, 0) = 0 then
-    select coalesce(max(orden), 0) + 1 into new.orden from aca_modulos where curso_id = new.curso_id;
+    select coalesce(max(orden), 0) + 1 into new.orden from nx_modulos where curso_id = new.curso_id;
   end if;
   if tg_op = 'UPDATE' and new.curso_id is distinct from old.curso_id then
     raise exception 'Un módulo no se puede mover a otro curso.';
   end if;
   return new;
 end $$;
-drop trigger if exists aca_antes_de_modulo on public.aca_modulos;
-create trigger aca_antes_de_modulo before insert or update on public.aca_modulos
-  for each row execute function public.aca_antes_de_modulo();
+drop trigger if exists nx_antes_de_modulo on public.nx_modulos;
+create trigger nx_antes_de_modulo before insert or update on public.nx_modulos
+  for each row execute function public.nx_antes_de_modulo();
 
 -- Lecciones: toman el curso de su módulo; el video debe ser del mismo curso; orden al final.
-create or replace function public.aca_antes_de_leccion() returns trigger
+create or replace function public.nx_antes_de_leccion() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  select curso_id into new.curso_id from aca_modulos where id = new.modulo_id;
+  select curso_id into new.curso_id from nx_modulos where id = new.modulo_id;
   if new.curso_id is null then raise exception 'El módulo no existe.'; end if;
   if tg_op = 'UPDATE' and new.curso_id is distinct from old.curso_id then
     raise exception 'Una lección no se puede mover a otro curso.';
   end if;
-  if new.video_id is not null and not exists (select 1 from aca_videos where id = new.video_id and curso_id = new.curso_id) then
+  if new.video_id is not null and not exists (select 1 from nx_videos where id = new.video_id and curso_id = new.curso_id) then
     raise exception 'Ese video es de otro curso.';
   end if;
   if tg_op = 'INSERT' and coalesce(new.orden, 0) = 0 then
-    select coalesce(max(orden), 0) + 1 into new.orden from aca_lecciones where modulo_id = new.modulo_id;
+    select coalesce(max(orden), 0) + 1 into new.orden from nx_lecciones where modulo_id = new.modulo_id;
   end if;
   return new;
 end $$;
-drop trigger if exists aca_antes_de_leccion on public.aca_lecciones;
-create trigger aca_antes_de_leccion before insert or update on public.aca_lecciones
-  for each row execute function public.aca_antes_de_leccion();
+drop trigger if exists nx_antes_de_leccion on public.nx_lecciones;
+create trigger nx_antes_de_leccion before insert or update on public.nx_lecciones
+  for each row execute function public.nx_antes_de_leccion();
 
 -- Cada lección nace con su fila de contenido (vacía).
-create or replace function public.aca_al_crear_leccion() returns trigger
+create or replace function public.nx_al_crear_leccion() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  insert into aca_lecciones_contenido (leccion_id, curso_id) values (new.id, new.curso_id) on conflict do nothing;
+  insert into nx_lecciones_contenido (leccion_id, curso_id) values (new.id, new.curso_id) on conflict do nothing;
   return new;
 end $$;
-drop trigger if exists aca_al_crear_leccion on public.aca_lecciones;
-create trigger aca_al_crear_leccion after insert on public.aca_lecciones
-  for each row execute function public.aca_al_crear_leccion();
+drop trigger if exists nx_al_crear_leccion on public.nx_lecciones;
+create trigger nx_al_crear_leccion after insert on public.nx_lecciones
+  for each row execute function public.nx_al_crear_leccion();
 
 -- Contenido, recursos y progreso toman el curso de su lección.
-create or replace function public.aca_curso_de_leccion() returns trigger
+create or replace function public.nx_curso_de_leccion() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  select curso_id into new.curso_id from aca_lecciones where id = new.leccion_id;
+  select curso_id into new.curso_id from nx_lecciones where id = new.leccion_id;
   if new.curso_id is null then raise exception 'La lección no existe.'; end if;
   return new;
 end $$;
-drop trigger if exists aca_contenido_curso on public.aca_lecciones_contenido;
-create trigger aca_contenido_curso before insert or update on public.aca_lecciones_contenido
-  for each row execute function public.aca_curso_de_leccion();
-drop trigger if exists aca_recurso_curso on public.aca_recursos;
-create trigger aca_recurso_curso before insert or update on public.aca_recursos
-  for each row execute function public.aca_curso_de_leccion();
+drop trigger if exists nx_contenido_curso on public.nx_lecciones_contenido;
+create trigger nx_contenido_curso before insert or update on public.nx_lecciones_contenido
+  for each row execute function public.nx_curso_de_leccion();
+drop trigger if exists nx_recurso_curso on public.nx_recursos;
+create trigger nx_recurso_curso before insert or update on public.nx_recursos
+  for each row execute function public.nx_curso_de_leccion();
 
 -- Progreso: curso de la lección, fecha de actualización y no se puede "descompletar" por accidente al guardar la posición.
-create or replace function public.aca_antes_de_progreso() returns trigger
+create or replace function public.nx_antes_de_progreso() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  select curso_id into new.curso_id from aca_lecciones where id = new.leccion_id;
+  select curso_id into new.curso_id from nx_lecciones where id = new.leccion_id;
   if new.curso_id is null then raise exception 'La lección no existe.'; end if;
   if tg_op = 'UPDATE' and new.estudiante_id is distinct from old.estudiante_id then
     raise exception 'El avance no se puede pasar a otra persona.';
@@ -2113,12 +2109,12 @@ begin
   new.actualizado_en := now();
   return new;
 end $$;
-drop trigger if exists aca_antes_de_progreso on public.aca_progreso;
-create trigger aca_antes_de_progreso before insert or update on public.aca_progreso
-  for each row execute function public.aca_antes_de_progreso();
+drop trigger if exists nx_antes_de_progreso on public.nx_progreso;
+create trigger nx_antes_de_progreso before insert or update on public.nx_progreso
+  for each row execute function public.nx_antes_de_progreso();
 
 -- Al completar (o desmarcar) lecciones, se marca si el curso quedó completo.
-create or replace function public.aca_revisar_curso_completo() returns trigger
+create or replace function public.nx_revisar_curso_completo() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
   e uuid := coalesce(new.estudiante_id, old.estudiante_id);
@@ -2126,192 +2122,192 @@ declare
   total int;
   hechas int;
 begin
-  select count(*) into total from aca_lecciones where curso_id = c;
-  select count(*) into hechas from aca_progreso where estudiante_id = e and curso_id = c and completada_en is not null;
-  update aca_inscripciones
+  select count(*) into total from nx_lecciones where curso_id = c;
+  select count(*) into hechas from nx_progreso where estudiante_id = e and curso_id = c and completada_en is not null;
+  update nx_inscripciones
      set completado_en = case when total > 0 and hechas >= total then coalesce(completado_en, now()) else null end
    where estudiante_id = e and curso_id = c;
   return null;
 end $$;
-drop trigger if exists aca_revisar_curso_completo on public.aca_progreso;
-create trigger aca_revisar_curso_completo after insert or update or delete on public.aca_progreso
-  for each row execute function public.aca_revisar_curso_completo();
+drop trigger if exists nx_revisar_curso_completo on public.nx_progreso;
+create trigger nx_revisar_curso_completo after insert or update or delete on public.nx_progreso
+  for each row execute function public.nx_revisar_curso_completo();
 
 -- ---------------------------------------------------------------------
 -- 6. Avance por curso (vista; respeta los permisos de quien consulta)
 -- ---------------------------------------------------------------------
-create or replace view public.aca_avance with (security_invoker = on) as
+create or replace view public.nx_avance with (security_invoker = on) as
 select i.estudiante_id,
        i.curso_id,
        i.creado_en as inscrito_en,
        i.completado_en,
-       (select count(*) from public.aca_lecciones l where l.curso_id = i.curso_id)::int as lecciones,
-       (select count(*) from public.aca_progreso p
+       (select count(*) from public.nx_lecciones l where l.curso_id = i.curso_id)::int as lecciones,
+       (select count(*) from public.nx_progreso p
          where p.estudiante_id = i.estudiante_id and p.curso_id = i.curso_id and p.completada_en is not null)::int as completadas
-from public.aca_inscripciones i;
+from public.nx_inscripciones i;
 
 -- ---------------------------------------------------------------------
 -- 7. Permisos (RLS)
 -- ---------------------------------------------------------------------
-alter table public.aca_estudiantes enable row level security;
-alter table public.aca_cursos enable row level security;
-alter table public.aca_curso_docentes enable row level security;
-alter table public.aca_modulos enable row level security;
-alter table public.aca_videos enable row level security;
-alter table public.aca_lecciones enable row level security;
-alter table public.aca_lecciones_contenido enable row level security;
-alter table public.aca_recursos enable row level security;
-alter table public.aca_inscripciones enable row level security;
-alter table public.aca_progreso enable row level security;
+alter table public.nx_estudiantes enable row level security;
+alter table public.nx_cursos enable row level security;
+alter table public.nx_curso_docentes enable row level security;
+alter table public.nx_modulos enable row level security;
+alter table public.nx_videos enable row level security;
+alter table public.nx_lecciones enable row level security;
+alter table public.nx_lecciones_contenido enable row level security;
+alter table public.nx_recursos enable row level security;
+alter table public.nx_inscripciones enable row level security;
+alter table public.nx_progreso enable row level security;
 
 -- Estudiantes: cada quien su ficha; el jefe todas; el docente las de sus alumnos.
 -- Alguien del equipo puede crear su propia ficha para inscribirse.
-drop policy if exists aca_estudiantes_ver on public.aca_estudiantes;
-create policy aca_estudiantes_ver on public.aca_estudiantes for select to authenticated
-  using (id = auth.uid() or aca_jefe() or aca_alumno_de_mis_cursos(id));
-drop policy if exists aca_estudiantes_crear on public.aca_estudiantes;
-create policy aca_estudiantes_crear on public.aca_estudiantes for insert to authenticated
+drop policy if exists nx_estudiantes_ver on public.nx_estudiantes;
+create policy nx_estudiantes_ver on public.nx_estudiantes for select to authenticated
+  using (id = auth.uid() or nx_jefe() or nx_alumno_de_mis_cursos(id));
+drop policy if exists nx_estudiantes_crear on public.nx_estudiantes;
+create policy nx_estudiantes_crear on public.nx_estudiantes for insert to authenticated
   with check (id = auth.uid());
-drop policy if exists aca_estudiantes_editar on public.aca_estudiantes;
-create policy aca_estudiantes_editar on public.aca_estudiantes for update to authenticated
-  using (id = auth.uid() or aca_jefe()) with check (id = auth.uid() or aca_jefe());
+drop policy if exists nx_estudiantes_editar on public.nx_estudiantes;
+create policy nx_estudiantes_editar on public.nx_estudiantes for update to authenticated
+  using (id = auth.uid() or nx_jefe()) with check (id = auth.uid() or nx_jefe());
 
 -- Cursos
-drop policy if exists aca_cursos_ver on public.aca_cursos;
-create policy aca_cursos_ver on public.aca_cursos for select to anon, authenticated
-  using (estado = 'publicado' or aca_curso_visible(id) or (aca_equipo() and creado_por = auth.uid()));
-drop policy if exists aca_cursos_crear on public.aca_cursos;
-create policy aca_cursos_crear on public.aca_cursos for insert to authenticated
-  with check (aca_equipo());
-drop policy if exists aca_cursos_editar on public.aca_cursos;
-create policy aca_cursos_editar on public.aca_cursos for update to authenticated
-  using (aca_gestiona_curso(id)) with check (aca_gestiona_curso(id));
-drop policy if exists aca_cursos_borrar on public.aca_cursos;
-create policy aca_cursos_borrar on public.aca_cursos for delete to authenticated
-  using (aca_jefe() or (aca_gestiona_curso(id) and estado in ('borrador', 'revision')));
+drop policy if exists nx_cursos_ver on public.nx_cursos;
+create policy nx_cursos_ver on public.nx_cursos for select to anon, authenticated
+  using (estado = 'publicado' or nx_curso_visible(id) or (nx_equipo() and creado_por = auth.uid()));
+drop policy if exists nx_cursos_crear on public.nx_cursos;
+create policy nx_cursos_crear on public.nx_cursos for insert to authenticated
+  with check (nx_equipo());
+drop policy if exists nx_cursos_editar on public.nx_cursos;
+create policy nx_cursos_editar on public.nx_cursos for update to authenticated
+  using (nx_gestiona_curso(id)) with check (nx_gestiona_curso(id));
+drop policy if exists nx_cursos_borrar on public.nx_cursos;
+create policy nx_cursos_borrar on public.nx_cursos for delete to authenticated
+  using (nx_jefe() or (nx_gestiona_curso(id) and estado in ('borrador', 'revision')));
 
 -- Docentes del curso: los ve quien ve el curso; los nombra el jefe.
-drop policy if exists aca_docentes_ver on public.aca_curso_docentes;
-create policy aca_docentes_ver on public.aca_curso_docentes for select to authenticated
-  using (aca_curso_visible(curso_id));
-drop policy if exists aca_docentes_crear on public.aca_curso_docentes;
-create policy aca_docentes_crear on public.aca_curso_docentes for insert to authenticated
-  with check (aca_jefe());
-drop policy if exists aca_docentes_borrar on public.aca_curso_docentes;
-create policy aca_docentes_borrar on public.aca_curso_docentes for delete to authenticated
-  using (aca_jefe());
+drop policy if exists nx_docentes_ver on public.nx_curso_docentes;
+create policy nx_docentes_ver on public.nx_curso_docentes for select to authenticated
+  using (nx_curso_visible(curso_id));
+drop policy if exists nx_docentes_crear on public.nx_curso_docentes;
+create policy nx_docentes_crear on public.nx_curso_docentes for insert to authenticated
+  with check (nx_jefe());
+drop policy if exists nx_docentes_borrar on public.nx_curso_docentes;
+create policy nx_docentes_borrar on public.nx_curso_docentes for delete to authenticated
+  using (nx_jefe());
 
 -- Módulos y lecciones (el temario): los ve quien ve el curso; los edita quien lo gestiona.
-drop policy if exists aca_modulos_ver on public.aca_modulos;
-create policy aca_modulos_ver on public.aca_modulos for select to anon, authenticated
-  using (aca_curso_visible(curso_id));
-drop policy if exists aca_modulos_crear on public.aca_modulos;
-create policy aca_modulos_crear on public.aca_modulos for insert to authenticated
-  with check (aca_gestiona_curso(curso_id));
-drop policy if exists aca_modulos_editar on public.aca_modulos;
-create policy aca_modulos_editar on public.aca_modulos for update to authenticated
-  using (aca_gestiona_curso(curso_id)) with check (aca_gestiona_curso(curso_id));
-drop policy if exists aca_modulos_borrar on public.aca_modulos;
-create policy aca_modulos_borrar on public.aca_modulos for delete to authenticated
-  using (aca_gestiona_curso(curso_id));
+drop policy if exists nx_modulos_ver on public.nx_modulos;
+create policy nx_modulos_ver on public.nx_modulos for select to anon, authenticated
+  using (nx_curso_visible(curso_id));
+drop policy if exists nx_modulos_crear on public.nx_modulos;
+create policy nx_modulos_crear on public.nx_modulos for insert to authenticated
+  with check (nx_gestiona_curso(curso_id));
+drop policy if exists nx_modulos_editar on public.nx_modulos;
+create policy nx_modulos_editar on public.nx_modulos for update to authenticated
+  using (nx_gestiona_curso(curso_id)) with check (nx_gestiona_curso(curso_id));
+drop policy if exists nx_modulos_borrar on public.nx_modulos;
+create policy nx_modulos_borrar on public.nx_modulos for delete to authenticated
+  using (nx_gestiona_curso(curso_id));
 
-drop policy if exists aca_lecciones_ver on public.aca_lecciones;
-create policy aca_lecciones_ver on public.aca_lecciones for select to anon, authenticated
-  using (aca_curso_visible(curso_id));
-drop policy if exists aca_lecciones_crear on public.aca_lecciones;
-create policy aca_lecciones_crear on public.aca_lecciones for insert to authenticated
-  with check (aca_gestiona_curso((select m.curso_id from public.aca_modulos m where m.id = modulo_id)));
-drop policy if exists aca_lecciones_editar on public.aca_lecciones;
-create policy aca_lecciones_editar on public.aca_lecciones for update to authenticated
-  using (aca_gestiona_curso(curso_id)) with check (aca_gestiona_curso(curso_id));
-drop policy if exists aca_lecciones_borrar on public.aca_lecciones;
-create policy aca_lecciones_borrar on public.aca_lecciones for delete to authenticated
-  using (aca_gestiona_curso(curso_id));
+drop policy if exists nx_lecciones_ver on public.nx_lecciones;
+create policy nx_lecciones_ver on public.nx_lecciones for select to anon, authenticated
+  using (nx_curso_visible(curso_id));
+drop policy if exists nx_lecciones_crear on public.nx_lecciones;
+create policy nx_lecciones_crear on public.nx_lecciones for insert to authenticated
+  with check (nx_gestiona_curso((select m.curso_id from public.nx_modulos m where m.id = modulo_id)));
+drop policy if exists nx_lecciones_editar on public.nx_lecciones;
+create policy nx_lecciones_editar on public.nx_lecciones for update to authenticated
+  using (nx_gestiona_curso(curso_id)) with check (nx_gestiona_curso(curso_id));
+drop policy if exists nx_lecciones_borrar on public.nx_lecciones;
+create policy nx_lecciones_borrar on public.nx_lecciones for delete to authenticated
+  using (nx_gestiona_curso(curso_id));
 
 -- Contenido de la lección: solo quien puede ver la lección; lo edita quien gestiona.
-drop policy if exists aca_contenido_ver on public.aca_lecciones_contenido;
-create policy aca_contenido_ver on public.aca_lecciones_contenido for select to anon, authenticated
-  using (aca_puede_ver_leccion(leccion_id));
-drop policy if exists aca_contenido_crear on public.aca_lecciones_contenido;
-create policy aca_contenido_crear on public.aca_lecciones_contenido for insert to authenticated
-  with check (aca_gestiona_curso((select l.curso_id from public.aca_lecciones l where l.id = leccion_id)));
-drop policy if exists aca_contenido_editar on public.aca_lecciones_contenido;
-create policy aca_contenido_editar on public.aca_lecciones_contenido for update to authenticated
-  using (aca_gestiona_curso(curso_id)) with check (aca_gestiona_curso(curso_id));
+drop policy if exists nx_contenido_ver on public.nx_lecciones_contenido;
+create policy nx_contenido_ver on public.nx_lecciones_contenido for select to anon, authenticated
+  using (nx_puede_ver_leccion(leccion_id));
+drop policy if exists nx_contenido_crear on public.nx_lecciones_contenido;
+create policy nx_contenido_crear on public.nx_lecciones_contenido for insert to authenticated
+  with check (nx_gestiona_curso((select l.curso_id from public.nx_lecciones l where l.id = leccion_id)));
+drop policy if exists nx_contenido_editar on public.nx_lecciones_contenido;
+create policy nx_contenido_editar on public.nx_lecciones_contenido for update to authenticated
+  using (nx_gestiona_curso(curso_id)) with check (nx_gestiona_curso(curso_id));
 
 -- Videos: solo el equipo del curso ve la lista (los estudiantes reciben el enlace firmado, nunca el id).
-drop policy if exists aca_videos_ver on public.aca_videos;
-create policy aca_videos_ver on public.aca_videos for select to authenticated
-  using (aca_gestiona_curso(curso_id));
-drop policy if exists aca_videos_crear on public.aca_videos;
-create policy aca_videos_crear on public.aca_videos for insert to authenticated
-  with check (aca_gestiona_curso(curso_id));
-drop policy if exists aca_videos_editar on public.aca_videos;
-create policy aca_videos_editar on public.aca_videos for update to authenticated
-  using (aca_gestiona_curso(curso_id)) with check (aca_gestiona_curso(curso_id));
-drop policy if exists aca_videos_borrar on public.aca_videos;
-create policy aca_videos_borrar on public.aca_videos for delete to authenticated
-  using (aca_gestiona_curso(curso_id));
+drop policy if exists nx_videos_ver on public.nx_videos;
+create policy nx_videos_ver on public.nx_videos for select to authenticated
+  using (nx_gestiona_curso(curso_id));
+drop policy if exists nx_videos_crear on public.nx_videos;
+create policy nx_videos_crear on public.nx_videos for insert to authenticated
+  with check (nx_gestiona_curso(curso_id));
+drop policy if exists nx_videos_editar on public.nx_videos;
+create policy nx_videos_editar on public.nx_videos for update to authenticated
+  using (nx_gestiona_curso(curso_id)) with check (nx_gestiona_curso(curso_id));
+drop policy if exists nx_videos_borrar on public.nx_videos;
+create policy nx_videos_borrar on public.nx_videos for delete to authenticated
+  using (nx_gestiona_curso(curso_id));
 
 -- Materiales: su nombre se ve con el temario de la lección que se puede ver; los edita quien gestiona.
-drop policy if exists aca_recursos_ver on public.aca_recursos;
-create policy aca_recursos_ver on public.aca_recursos for select to anon, authenticated
-  using (aca_puede_ver_leccion(leccion_id));
-drop policy if exists aca_recursos_crear on public.aca_recursos;
-create policy aca_recursos_crear on public.aca_recursos for insert to authenticated
-  with check (aca_gestiona_curso((select l.curso_id from public.aca_lecciones l where l.id = leccion_id)));
-drop policy if exists aca_recursos_editar on public.aca_recursos;
-create policy aca_recursos_editar on public.aca_recursos for update to authenticated
-  using (aca_gestiona_curso(curso_id)) with check (aca_gestiona_curso(curso_id));
-drop policy if exists aca_recursos_borrar on public.aca_recursos;
-create policy aca_recursos_borrar on public.aca_recursos for delete to authenticated
-  using (aca_gestiona_curso(curso_id));
+drop policy if exists nx_recursos_ver on public.nx_recursos;
+create policy nx_recursos_ver on public.nx_recursos for select to anon, authenticated
+  using (nx_puede_ver_leccion(leccion_id));
+drop policy if exists nx_recursos_crear on public.nx_recursos;
+create policy nx_recursos_crear on public.nx_recursos for insert to authenticated
+  with check (nx_gestiona_curso((select l.curso_id from public.nx_lecciones l where l.id = leccion_id)));
+drop policy if exists nx_recursos_editar on public.nx_recursos;
+create policy nx_recursos_editar on public.nx_recursos for update to authenticated
+  using (nx_gestiona_curso(curso_id)) with check (nx_gestiona_curso(curso_id));
+drop policy if exists nx_recursos_borrar on public.nx_recursos;
+create policy nx_recursos_borrar on public.nx_recursos for delete to authenticated
+  using (nx_gestiona_curso(curso_id));
 
 -- Inscripciones: el estudiante se inscribe solo en cursos publicados y puede darse de baja; el equipo del curso las ve.
-drop policy if exists aca_inscripciones_ver on public.aca_inscripciones;
-create policy aca_inscripciones_ver on public.aca_inscripciones for select to authenticated
-  using (estudiante_id = auth.uid() or aca_gestiona_curso(curso_id));
-drop policy if exists aca_inscripciones_crear on public.aca_inscripciones;
-create policy aca_inscripciones_crear on public.aca_inscripciones for insert to authenticated
-  with check ((estudiante_id = auth.uid() and coalesce(aca_estado(curso_id) = 'publicado', false) and origen in ('web', 'app'))
-              or (aca_gestiona_curso(curso_id) and origen = 'equipo'));
-drop policy if exists aca_inscripciones_borrar on public.aca_inscripciones;
-create policy aca_inscripciones_borrar on public.aca_inscripciones for delete to authenticated
-  using (estudiante_id = auth.uid() or aca_jefe());
+drop policy if exists nx_inscripciones_ver on public.nx_inscripciones;
+create policy nx_inscripciones_ver on public.nx_inscripciones for select to authenticated
+  using (estudiante_id = auth.uid() or nx_gestiona_curso(curso_id));
+drop policy if exists nx_inscripciones_crear on public.nx_inscripciones;
+create policy nx_inscripciones_crear on public.nx_inscripciones for insert to authenticated
+  with check ((estudiante_id = auth.uid() and coalesce(nx_estado(curso_id) = 'publicado', false) and origen in ('web', 'app'))
+              or (nx_gestiona_curso(curso_id) and origen = 'equipo'));
+drop policy if exists nx_inscripciones_borrar on public.nx_inscripciones;
+create policy nx_inscripciones_borrar on public.nx_inscripciones for delete to authenticated
+  using (estudiante_id = auth.uid() or nx_jefe());
 
 -- Avance: cada quien el suyo (si está inscrito); el equipo del curso lo ve.
-drop policy if exists aca_progreso_ver on public.aca_progreso;
-create policy aca_progreso_ver on public.aca_progreso for select to authenticated
-  using (estudiante_id = auth.uid() or aca_gestiona_curso(curso_id));
-drop policy if exists aca_progreso_crear on public.aca_progreso;
-create policy aca_progreso_crear on public.aca_progreso for insert to authenticated
+drop policy if exists nx_progreso_ver on public.nx_progreso;
+create policy nx_progreso_ver on public.nx_progreso for select to authenticated
+  using (estudiante_id = auth.uid() or nx_gestiona_curso(curso_id));
+drop policy if exists nx_progreso_crear on public.nx_progreso;
+create policy nx_progreso_crear on public.nx_progreso for insert to authenticated
   with check (estudiante_id = auth.uid()
-              and aca_inscrito((select l.curso_id from public.aca_lecciones l where l.id = leccion_id)));
-drop policy if exists aca_progreso_editar on public.aca_progreso;
-create policy aca_progreso_editar on public.aca_progreso for update to authenticated
-  using (estudiante_id = auth.uid()) with check (estudiante_id = auth.uid() and aca_inscrito(curso_id));
-drop policy if exists aca_progreso_borrar on public.aca_progreso;
-create policy aca_progreso_borrar on public.aca_progreso for delete to authenticated
+              and nx_inscrito((select l.curso_id from public.nx_lecciones l where l.id = leccion_id)));
+drop policy if exists nx_progreso_editar on public.nx_progreso;
+create policy nx_progreso_editar on public.nx_progreso for update to authenticated
+  using (estudiante_id = auth.uid()) with check (estudiante_id = auth.uid() and nx_inscrito(curso_id));
+drop policy if exists nx_progreso_borrar on public.nx_progreso;
+create policy nx_progreso_borrar on public.nx_progreso for delete to authenticated
   using (estudiante_id = auth.uid());
 
 -- ---------------------------------------------------------------------
 -- 8. Permisos de tabla (este proyecto no los da solo)
 -- ---------------------------------------------------------------------
-grant select on public.aca_cursos, public.aca_modulos, public.aca_lecciones,
-  public.aca_lecciones_contenido, public.aca_recursos to anon;
-grant select, insert, update, delete on public.aca_estudiantes, public.aca_cursos, public.aca_curso_docentes,
-  public.aca_modulos, public.aca_videos, public.aca_lecciones, public.aca_lecciones_contenido, public.aca_recursos,
-  public.aca_inscripciones, public.aca_progreso to authenticated;
-grant select on public.aca_avance to authenticated;
-grant all on public.aca_estudiantes, public.aca_cursos, public.aca_curso_docentes, public.aca_modulos, public.aca_videos,
-  public.aca_lecciones, public.aca_lecciones_contenido, public.aca_recursos, public.aca_inscripciones,
-  public.aca_progreso, public.aca_avance to service_role;
-grant execute on function public.aca_jefe(), public.aca_equipo(), public.aca_gestiona_curso(uuid), public.aca_es_estudiante(),
-  public.aca_inscrito(uuid), public.aca_estado(uuid), public.aca_curso_visible(uuid), public.aca_puede_ver_leccion(uuid),
-  public.aca_alumno_de_mis_cursos(uuid) to anon, authenticated, service_role;
+grant select on public.nx_cursos, public.nx_modulos, public.nx_lecciones,
+  public.nx_lecciones_contenido, public.nx_recursos to anon;
+grant select, insert, update, delete on public.nx_estudiantes, public.nx_cursos, public.nx_curso_docentes,
+  public.nx_modulos, public.nx_videos, public.nx_lecciones, public.nx_lecciones_contenido, public.nx_recursos,
+  public.nx_inscripciones, public.nx_progreso to authenticated;
+grant select on public.nx_avance to authenticated;
+grant all on public.nx_estudiantes, public.nx_cursos, public.nx_curso_docentes, public.nx_modulos, public.nx_videos,
+  public.nx_lecciones, public.nx_lecciones_contenido, public.nx_recursos, public.nx_inscripciones,
+  public.nx_progreso, public.nx_avance to service_role;
+grant execute on function public.nx_jefe(), public.nx_equipo(), public.nx_gestiona_curso(uuid), public.nx_es_estudiante(),
+  public.nx_inscrito(uuid), public.nx_estado(uuid), public.nx_curso_visible(uuid), public.nx_puede_ver_leccion(uuid),
+  public.nx_alumno_de_mis_cursos(uuid) to anon, authenticated, service_role;
 -- Solo usuarios con sesión (y el servidor) pueden pedir el id del video.
-revoke execute on function public.aca_video_de_leccion(uuid) from public, anon;
-grant execute on function public.aca_video_de_leccion(uuid) to authenticated, service_role;
+revoke execute on function public.nx_video_de_leccion(uuid) from public, anon;
+grant execute on function public.nx_video_de_leccion(uuid) to authenticated, service_role;
 
 -- ---------------------------------------------------------------------
 -- 9. Archivos (Supabase Storage): portadas públicas y materiales privados
@@ -2319,44 +2315,307 @@ grant execute on function public.aca_video_de_leccion(uuid) to authenticated, se
 -- ---------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values
-  ('academy-portadas', 'academy-portadas', true, 5242880, array['image/jpeg', 'image/png', 'image/webp']),
-  ('academy-materiales', 'academy-materiales', false, 52428800, null)
+  ('nexus-portadas', 'nexus-portadas', true, 5242880, array['image/jpeg', 'image/png', 'image/webp']),
+  ('nexus-materiales', 'nexus-materiales', false, 52428800, null)
 on conflict (id) do nothing;
 
-create or replace function public.aca_curso_de_ruta(ruta text) returns uuid
+create or replace function public.nx_curso_de_ruta(ruta text) returns uuid
 language plpgsql immutable as $$
 begin
   return split_part(ruta, '/', 1)::uuid;
 exception when others then
   return null;
 end $$;
-grant execute on function public.aca_curso_de_ruta(text) to anon, authenticated, service_role;
+grant execute on function public.nx_curso_de_ruta(text) to anon, authenticated, service_role;
 
-drop policy if exists aca_portadas_ver on storage.objects;
-create policy aca_portadas_ver on storage.objects for select to anon, authenticated
-  using (bucket_id = 'academy-portadas');
-drop policy if exists aca_portadas_subir on storage.objects;
-create policy aca_portadas_subir on storage.objects for insert to authenticated
-  with check (bucket_id = 'academy-portadas' and aca_gestiona_curso(aca_curso_de_ruta(name)));
-drop policy if exists aca_portadas_cambiar on storage.objects;
-create policy aca_portadas_cambiar on storage.objects for update to authenticated
-  using (bucket_id = 'academy-portadas' and aca_gestiona_curso(aca_curso_de_ruta(name)));
-drop policy if exists aca_portadas_borrar on storage.objects;
-create policy aca_portadas_borrar on storage.objects for delete to authenticated
-  using (bucket_id = 'academy-portadas' and aca_gestiona_curso(aca_curso_de_ruta(name)));
+drop policy if exists nx_portadas_ver on storage.objects;
+create policy nx_portadas_ver on storage.objects for select to anon, authenticated
+  using (bucket_id = 'nexus-portadas');
+drop policy if exists nx_portadas_subir on storage.objects;
+create policy nx_portadas_subir on storage.objects for insert to authenticated
+  with check (bucket_id = 'nexus-portadas' and nx_gestiona_curso(nx_curso_de_ruta(name)));
+drop policy if exists nx_portadas_cambiar on storage.objects;
+create policy nx_portadas_cambiar on storage.objects for update to authenticated
+  using (bucket_id = 'nexus-portadas' and nx_gestiona_curso(nx_curso_de_ruta(name)));
+drop policy if exists nx_portadas_borrar on storage.objects;
+create policy nx_portadas_borrar on storage.objects for delete to authenticated
+  using (bucket_id = 'nexus-portadas' and nx_gestiona_curso(nx_curso_de_ruta(name)));
 
-drop policy if exists aca_materiales_ver on storage.objects;
-create policy aca_materiales_ver on storage.objects for select to authenticated
-  using (bucket_id = 'academy-materiales'
-         and (aca_gestiona_curso(aca_curso_de_ruta(name))
-              or exists (select 1 from public.aca_recursos r
-                         where r.archivo_path = storage.objects.name and aca_puede_ver_leccion(r.leccion_id))));
-drop policy if exists aca_materiales_subir on storage.objects;
-create policy aca_materiales_subir on storage.objects for insert to authenticated
-  with check (bucket_id = 'academy-materiales' and aca_gestiona_curso(aca_curso_de_ruta(name)));
-drop policy if exists aca_materiales_cambiar on storage.objects;
-create policy aca_materiales_cambiar on storage.objects for update to authenticated
-  using (bucket_id = 'academy-materiales' and aca_gestiona_curso(aca_curso_de_ruta(name)));
-drop policy if exists aca_materiales_borrar on storage.objects;
-create policy aca_materiales_borrar on storage.objects for delete to authenticated
-  using (bucket_id = 'academy-materiales' and aca_gestiona_curso(aca_curso_de_ruta(name)));
+drop policy if exists nx_materiales_ver on storage.objects;
+create policy nx_materiales_ver on storage.objects for select to authenticated
+  using (bucket_id = 'nexus-materiales'
+         and (nx_gestiona_curso(nx_curso_de_ruta(name))
+              or exists (select 1 from public.nx_recursos r
+                         where r.archivo_path = storage.objects.name and nx_puede_ver_leccion(r.leccion_id))));
+drop policy if exists nx_materiales_subir on storage.objects;
+create policy nx_materiales_subir on storage.objects for insert to authenticated
+  with check (bucket_id = 'nexus-materiales' and nx_gestiona_curso(nx_curso_de_ruta(name)));
+drop policy if exists nx_materiales_cambiar on storage.objects;
+create policy nx_materiales_cambiar on storage.objects for update to authenticated
+  using (bucket_id = 'nexus-materiales' and nx_gestiona_curso(nx_curso_de_ruta(name)));
+drop policy if exists nx_materiales_borrar on storage.objects;
+create policy nx_materiales_borrar on storage.objects for delete to authenticated
+  using (bucket_id = 'nexus-materiales' and nx_gestiona_curso(nx_curso_de_ruta(name)));
+
+-- =====================================================================
+-- V4.2 (13 dic 2026) · Inscripciones de Academy y conexión con Google (cuenta de ASTRA)
+--
+-- · El formulario de inscripción está en Nexus (astrabolivia.org/nexus/inscripcion): estudiante, papá/mamá/tutor
+--   y modalidad (presencial o virtual). Lo guarda el servidor de Nexus con la service role (no hay inserción pública).
+-- · Las inscripciones PRESENCIALES llegan a la vista Academy del portal interno y se ubican solas en un grupo
+--   (programa, edad, horario preferido y cupo). Cada grupo tiene un mentor, que ve su lista.
+-- · Las VIRTUALES quedan registradas (su cuenta es de Nexus) pero no entran en los grupos de Academy.
+-- · Respaldo: el portal copia las inscripciones y los grupos en una hoja de cálculo del Drive de ASTRA.
+--   La conexión con Google (refresh token de direccion.general@astrabolivia.org) solo la lee el servidor.
+--
+-- Requiere V3 (áreas por clave) y V4.1 (Nexus). Se puede ejecutar más de una vez sin romper nada.
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- 1. Grupos presenciales (los arma el jefe de Academy; cada uno con su mentor)
+-- ---------------------------------------------------------------------
+create table if not exists public.ac_grupos (
+  id            uuid primary key default gen_random_uuid(),
+  programa      text not null check (char_length(trim(programa)) between 2 and 120), -- "Cohetería nivel 1"
+  nombre        text not null default '',                       -- opcional: "Grupo A"
+  iniciativa_id uuid references public.iniciativas(id) on delete set null, -- taller o curso del área Academy
+  sede          text not null default '',
+  dias          text not null default '',                       -- "Sábados"
+  horario       text not null default '',                       -- "9:00 a 11:00"
+  edad_min      int check (edad_min is null or edad_min between 3 and 99),
+  edad_max      int check (edad_max is null or edad_max between 3 and 99),
+  cupo          int check (cupo is null or cupo between 1 and 500),
+  inicio        date,
+  mentor_id     uuid references public.perfiles(id) on delete set null,
+  abierto       boolean not null default true,                  -- aparece en el formulario de Nexus
+  creado_por    uuid references public.perfiles(id) on delete set null,
+  creado_en     timestamptz not null default now(),
+  check (edad_min is null or edad_max is null or edad_min <= edad_max)
+);
+create index if not exists ac_grupos_programa_idx on public.ac_grupos (programa, abierto);
+
+-- ---------------------------------------------------------------------
+-- 2. Inscripciones (una por estudiante; un papá con dos hijos llena dos)
+-- ---------------------------------------------------------------------
+create table if not exists public.ac_inscripciones (
+  id                   uuid primary key default gen_random_uuid(),
+  modalidad            text not null check (modalidad in ('presencial', 'virtual')),
+  estado               text not null default 'nueva'
+    check (estado in ('nueva', 'asignada', 'confirmada', 'espera', 'baja')),
+  -- Estudiante
+  est_nombres          text not null check (char_length(trim(est_nombres)) between 1 and 80),
+  est_apellidos        text not null check (char_length(trim(est_apellidos)) between 1 and 80),
+  est_fecha_nacimiento date,
+  est_colegio          text not null default '',
+  est_curso            text not null default '',                -- curso o grado: "5to de primaria"
+  est_ciudad           text not null default '',
+  est_correo           text not null default '',                -- para entrar a Nexus (virtual) o si es adulto
+  es_adulto            boolean not null default false,          -- se inscribe a sí mismo (sin tutor)
+  -- Papá, mamá o tutor
+  tut_nombre           text not null default '',
+  tut_parentesco       text not null default '',                -- mamá, papá, tutor(a), otro
+  tut_celular          text not null check (char_length(trim(tut_celular)) between 6 and 30), -- WhatsApp (del adulto que inscribe)
+  tut_correo           text not null default '',
+  -- Lo que pide
+  programa             text not null default '',
+  grupo_preferido_id   uuid references public.ac_grupos(id) on delete set null,
+  como_nos_conocio     text not null default '',
+  salud                text not null default '',                -- alergias o cuidados
+  autoriza_fotos       boolean not null default false,
+  acepta_datos         boolean not null check (acepta_datos),   -- aceptó el uso de sus datos
+  -- Lo que hace Academy
+  grupo_id             uuid references public.ac_grupos(id) on delete set null,
+  nx_estudiante_id     uuid references public.nx_estudiantes(id) on delete set null, -- su cuenta de Nexus (virtual)
+  notas                text not null default '',                -- notas internas del equipo
+  creado_en            timestamptz not null default now(),
+  actualizado_en       timestamptz not null default now(),
+  check (es_adulto or char_length(trim(tut_nombre)) >= 2)
+);
+create index if not exists ac_inscripciones_estado_idx on public.ac_inscripciones (modalidad, estado, creado_en desc);
+create index if not exists ac_inscripciones_grupo_idx on public.ac_inscripciones (grupo_id);
+
+-- ---------------------------------------------------------------------
+-- 3. Permisos
+-- ---------------------------------------------------------------------
+create or replace function public.ac_jefe() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(jefe_de(area_por_clave('academy')), false)
+$$;
+
+create or replace function public.ac_equipo() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(en_area(area_por_clave('academy')), false)
+$$;
+
+-- Mentor de este grupo (aunque no sea del área Academy)
+create or replace function public.ac_mentor_de(g uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select es_activo() and exists (select 1 from ac_grupos where id = g and mentor_id = auth.uid())
+$$;
+
+create or replace function public.ac_es_mentor() returns boolean
+language sql stable security definer set search_path = public as $$
+  select es_activo() and exists (select 1 from ac_grupos where mentor_id = auth.uid())
+$$;
+
+-- Edad (en años cumplidos, hora de Bolivia)
+create or replace function public.ac_edad(f date) returns int
+language sql stable as $$
+  select case when f is null then null
+              else extract(year from age((now() at time zone 'America/La_Paz')::date, f))::int end
+$$;
+
+-- Ubica una inscripción presencial en un grupo: primero el que pidió, después otro del mismo programa
+-- que acepte su edad y tenga cupo. Si no hay, queda "en espera". Devuelve el grupo o null.
+create or replace function public.ac_ubicar(i uuid) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  r ac_inscripciones;
+  edad int;
+  g uuid;
+begin
+  select * into r from ac_inscripciones where id = i;
+  if r.id is null or r.modalidad <> 'presencial' or r.grupo_id is not null or r.estado in ('confirmada', 'baja') then
+    return r.grupo_id;
+  end if;
+  edad := ac_edad(r.est_fecha_nacimiento);
+  select x.id into g
+  from ac_grupos x
+  where x.abierto
+    and (x.id = r.grupo_preferido_id or lower(trim(x.programa)) = lower(trim(r.programa)))
+    and (edad is null or ((x.edad_min is null or edad >= x.edad_min) and (x.edad_max is null or edad <= x.edad_max)))
+    and (x.cupo is null or (select count(*) from ac_inscripciones o
+                            where o.grupo_id = x.id and o.estado in ('asignada', 'confirmada')) < x.cupo)
+  order by (x.id = r.grupo_preferido_id) desc, x.inicio nulls last, x.creado_en
+  limit 1;
+  update ac_inscripciones
+     set grupo_id = g, estado = case when g is null then 'espera' else 'asignada' end
+   where id = i;
+  return g;
+end $$;
+
+-- Ubica a todas las que esperan (cuando se crea un grupo o se libera cupo). Solo jefe/admin.
+create or replace function public.ac_ubicar_pendientes() returns int
+language plpgsql security definer set search_path = public as $$
+declare
+  x record;
+  n int := 0;
+begin
+  if auth.uid() is not null and not ac_jefe() then
+    raise exception 'Solo el jefe de Academy ubica inscripciones.';
+  end if;
+  for x in select id from ac_inscripciones
+           where modalidad = 'presencial' and grupo_id is null and estado in ('nueva', 'espera')
+           order by creado_en loop
+    if ac_ubicar(x.id) is not null then n := n + 1; end if;
+  end loop;
+  return n;
+end $$;
+
+-- Al llegar una inscripción presencial, se ubica sola.
+create or replace function public.ac_al_inscribir() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.modalidad = 'presencial' then
+    perform ac_ubicar(new.id);
+  end if;
+  return null;
+end $$;
+drop trigger if exists ac_al_inscribir on public.ac_inscripciones;
+create trigger ac_al_inscribir after insert on public.ac_inscripciones
+  for each row execute function public.ac_al_inscribir();
+
+-- Quien no es jefe solo cambia notas y la asistencia de su lista (por ahora, notas).
+create or replace function public.ac_proteger_inscripcion() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.actualizado_en := now();
+  new.creado_en := old.creado_en;
+  if auth.uid() is not null and not ac_jefe() and pg_trigger_depth() <= 1 then
+    if (to_jsonb(new) - 'notas' - 'actualizado_en') is distinct from (to_jsonb(old) - 'notas' - 'actualizado_en') then
+      raise exception 'Solo el jefe de Academy cambia la inscripción.';
+    end if;
+  end if;
+  if new.grupo_id is not null and new.estado in ('nueva', 'espera') then new.estado := 'asignada'; end if;
+  if new.grupo_id is null and new.estado = 'asignada' then new.estado := 'espera'; end if;
+  return new;
+end $$;
+drop trigger if exists ac_proteger_inscripcion on public.ac_inscripciones;
+create trigger ac_proteger_inscripcion before update on public.ac_inscripciones
+  for each row execute function public.ac_proteger_inscripcion();
+
+alter table public.ac_grupos enable row level security;
+alter table public.ac_inscripciones enable row level security;
+
+drop policy if exists ac_grupos_ver on public.ac_grupos;
+create policy ac_grupos_ver on public.ac_grupos for select to authenticated
+  using (ac_equipo() or mentor_id = auth.uid());
+drop policy if exists ac_grupos_crear on public.ac_grupos;
+create policy ac_grupos_crear on public.ac_grupos for insert to authenticated with check (ac_jefe());
+drop policy if exists ac_grupos_editar on public.ac_grupos;
+create policy ac_grupos_editar on public.ac_grupos for update to authenticated using (ac_jefe()) with check (ac_jefe());
+drop policy if exists ac_grupos_borrar on public.ac_grupos;
+create policy ac_grupos_borrar on public.ac_grupos for delete to authenticated using (ac_jefe());
+
+-- El área Academy ve todas; un mentor de fuera del área, solo las de sus grupos.
+drop policy if exists ac_inscripciones_ver on public.ac_inscripciones;
+create policy ac_inscripciones_ver on public.ac_inscripciones for select to authenticated
+  using (ac_equipo() or (grupo_id is not null and ac_mentor_de(grupo_id)));
+drop policy if exists ac_inscripciones_crear on public.ac_inscripciones;
+create policy ac_inscripciones_crear on public.ac_inscripciones for insert to authenticated with check (ac_jefe());
+drop policy if exists ac_inscripciones_editar on public.ac_inscripciones;
+create policy ac_inscripciones_editar on public.ac_inscripciones for update to authenticated
+  using (ac_equipo() or (grupo_id is not null and ac_mentor_de(grupo_id)))
+  with check (ac_equipo() or (grupo_id is not null and ac_mentor_de(grupo_id)));
+drop policy if exists ac_inscripciones_borrar on public.ac_inscripciones;
+create policy ac_inscripciones_borrar on public.ac_inscripciones for delete to authenticated using (ac_jefe());
+
+grant select, insert, update, delete on public.ac_grupos, public.ac_inscripciones to authenticated;
+grant all on public.ac_grupos, public.ac_inscripciones to service_role;
+grant execute on function public.ac_jefe(), public.ac_equipo(), public.ac_mentor_de(uuid), public.ac_es_mentor(),
+  public.ac_edad(date), public.ac_ubicar_pendientes() to authenticated, service_role;
+revoke execute on function public.ac_ubicar(uuid) from public, anon, authenticated;
+grant execute on function public.ac_ubicar(uuid) to service_role;
+
+-- ---------------------------------------------------------------------
+-- 4. Conexión con Google (Drive y Sheets de direccion.general@astrabolivia.org)
+--    Sin políticas: solo la lee y escribe el servidor (service role). Nadie la ve desde el navegador.
+-- ---------------------------------------------------------------------
+create table if not exists public.google_conexion (
+  id                 int primary key default 1 check (id = 1),
+  cuenta             text not null,              -- correo conectado
+  refresh_token      text not null,
+  carpeta_raiz_id    text,                       -- carpeta "Portal ASTRA" en Drive
+  hoja_academy_id    text,                       -- hoja "Academy · Inscripciones (respaldo)"
+  respaldo_pendiente boolean not null default true,
+  ultimo_respaldo    timestamptz,
+  ultimo_error       text,
+  conectado_por      uuid references public.perfiles(id) on delete set null,
+  conectado_en       timestamptz not null default now()
+);
+
+-- Carpetas que el portal ya creó en Drive (clave → id): "academy", "arl/pruebas/<id>", ...
+create table if not exists public.google_carpetas (
+  clave     text primary key,
+  drive_id  text not null,
+  creado_en timestamptz not null default now()
+);
+
+alter table public.google_conexion enable row level security;
+alter table public.google_carpetas enable row level security;
+revoke all on public.google_conexion, public.google_carpetas from anon, authenticated;
+grant all on public.google_conexion, public.google_carpetas to service_role;
+
+-- Cualquier cambio en inscripciones o grupos deja el respaldo pendiente (el portal lo copia a la hoja).
+create or replace function public.ac_marcar_respaldo() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  update google_conexion set respaldo_pendiente = true where id = 1 and not respaldo_pendiente;
+  return null;
+end $$;
+drop trigger if exists ac_respaldo_inscripciones on public.ac_inscripciones;
+create trigger ac_respaldo_inscripciones after insert or update or delete on public.ac_inscripciones
+  for each statement execute function public.ac_marcar_respaldo();
+drop trigger if exists ac_respaldo_grupos on public.ac_grupos;
+create trigger ac_respaldo_grupos after insert or update or delete on public.ac_grupos
+  for each statement execute function public.ac_marcar_respaldo();

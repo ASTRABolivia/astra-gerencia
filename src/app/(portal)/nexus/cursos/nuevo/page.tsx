@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { CamposCurso } from "@/components/academy/campos-curso";
+import { CamposCurso } from "@/components/nexus/campos-curso";
 import { Boton, Formulario } from "@/components/formulario";
 import { Tarjeta } from "@/components/ui";
-import { obtenerAcademy } from "@/lib/academy";
-import { crearCurso } from "@/lib/acciones/academy";
+import { obtenerNexus } from "@/lib/nexus";
+import { crearCurso } from "@/lib/acciones/nexus";
 
 export default async function NuevoCurso() {
-  const { supabase, academy } = await obtenerAcademy();
+  const { supabase, academy } = await obtenerNexus();
   const { data: iniciativas } = await supabase
     .from("iniciativas")
     .select("id, nombre")
@@ -16,7 +16,7 @@ export default async function NuevoCurso() {
     .order("nombre");
   return (
     <div className="max-w-3xl">
-      <Link href="/academy" className="text-sm font-semibold text-rojo hover:underline">
+      <Link href="/nexus" className="text-sm font-semibold text-rojo hover:underline">
         ← Cursos en línea
       </Link>
       <h2 className="titulo-astra mt-3 mb-6 text-2xl">Nuevo curso</h2>
