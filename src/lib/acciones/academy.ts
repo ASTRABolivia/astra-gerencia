@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { obtenerAcademy } from "../academy";
-import { ESTADOS_INSCRIPCION, NIVELES, type EstadoInscripcion } from "../academy-opciones";
+import { ESTADOS_INSCRIPCION, NIVELES, textoDias, type EstadoInscripcion } from "../academy-opciones";
 import { respaldarAcademy } from "../google";
 import type { Estado } from "../tipos";
 
@@ -28,7 +28,7 @@ function datosGrupo(fd: FormData) {
     nombre: texto(fd, "nombre", 60),
     iniciativa_id: texto(fd, "iniciativa_id", 40) || null,
     sede: texto(fd, "sede", 80),
-    dias: texto(fd, "dias", 60),
+    dias: textoDias(fd.getAll("dias").map(String)),
     horario: texto(fd, "horario", 60),
     edad_min: numero(fd, "edad_min"),
     edad_max: numero(fd, "edad_max"),
@@ -39,6 +39,7 @@ function datosGrupo(fd: FormData) {
   };
   if (d.colegio.length < 2) return { error: "Escribe el colegio del grupo." } as const;
   if (!nivel || !NIVELES.some((n) => n.clave === nivel)) return { error: "Elige los cursos del grupo (ej.: 3° y 4° de primaria)." } as const;
+  if (!d.dias) return { error: "Elige al menos un día de clase." } as const;
   if ([d.edad_min, d.edad_max, d.cupo].some((n) => Number.isNaN(n))) return { error: "Revisa las edades y el cupo: deben ser números." } as const;
   if (d.edad_min != null && d.edad_max != null && d.edad_min > d.edad_max) return { error: "La edad mínima no puede ser mayor que la máxima." } as const;
   return { d } as const;

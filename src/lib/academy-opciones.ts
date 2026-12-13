@@ -69,6 +69,21 @@ export type Inscripcion = {
 
 export const SELECT_GRUPO = "*, mentor:perfiles!ac_grupos_mentor_id_fkey(id, nombre, email)";
 
+/** Días de clase que elige el jefe al crear un grupo. */
+export const DIAS_SEMANA = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+
+/** "Martes y jueves" → ["Martes", "Jueves"] (también entiende "Sábados", el texto que se escribía antes). */
+export function diasDe(texto: string | null | undefined): string[] {
+  const t = (texto ?? "").toLowerCase();
+  return DIAS_SEMANA.filter((d) => t.includes(d.toLowerCase()));
+}
+
+/** ["Martes", "Jueves"] → "Martes y jueves" */
+export function textoDias(dias: string[]): string {
+  const lista = DIAS_SEMANA.filter((d) => dias.includes(d)).map((d, i) => (i === 0 ? d : d.toLowerCase()));
+  return lista.length <= 1 ? (lista[0] ?? "") : `${lista.slice(0, -1).join(", ")} y ${lista.at(-1)}`;
+}
+
 /** Página de un colegio en la vista Academy. */
 export const rutaColegio = (colegio: string) => `/academy/colegios/${encodeURIComponent(colegio.trim() || "Sin colegio")}`;
 

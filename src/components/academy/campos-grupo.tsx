@@ -1,5 +1,5 @@
 import { campo, etiqueta } from "@/components/ui";
-import { NIVELES, type Grupo } from "@/lib/academy-opciones";
+import { DIAS_SEMANA, NIVELES, diasDe, type Grupo } from "@/lib/academy-opciones";
 
 type Persona = { id: string; nombre: string; email: string };
 
@@ -58,10 +58,20 @@ export function CamposGrupo({
           ))}
         </select>
       </label>
-      <label className={etiqueta}>
-        Días
-        <input name="dias" maxLength={60} defaultValue={grupo?.dias} placeholder="Ej.: Sábados" className={campo} />
-      </label>
+      <fieldset className="sm:col-span-2">
+        <legend className={etiqueta}>Días de clase</legend>
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {DIAS_SEMANA.map((d) => (
+            <label
+              key={d}
+              className="inline-flex min-h-10 cursor-pointer items-center rounded-full px-3.5 text-sm font-semibold text-noche ring-1 ring-linea transition has-[:checked]:bg-[#0c1225] has-[:checked]:text-white has-[:checked]:ring-[#0c1225]"
+            >
+              <input type="checkbox" name="dias" value={d} defaultChecked={diasDe(grupo?.dias).includes(d)} className="sr-only" />
+              {d}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <label className={etiqueta}>
         Horario
         <input name="horario" maxLength={60} defaultValue={grupo?.horario} placeholder="Ej.: 9:00 a 11:00" className={campo} />
