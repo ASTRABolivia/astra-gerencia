@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Marca } from "@/components/marca";
 import { Navegacion, type Vista } from "@/components/navegacion";
+import { Asistente } from "@/components/asistente";
 import { Avatar } from "@/components/ui";
 import { cerrarSesion } from "@/lib/acciones/auth";
 import { esAdmin, nombreDe, puedeCrearTareas, rutaArea, textoRoles } from "@/lib/formato";
@@ -74,6 +75,8 @@ export default async function PortalLayout({ children }: { children: React.React
       <main className="min-w-0 flex-1 px-4 py-7 sm:px-6 lg:ml-64 lg:px-12 lg:py-12">
         <div className="mx-auto max-w-6xl">{children}</div>
       </main>
+      {/* Asistente de ayuda (Claude): aparece solo si la clave de Anthropic está configurada en Vercel. */}
+      {process.env.ANTHROPIC_API_KEY && <Asistente nombre={perfil.nombre} />}
     </div>
   );
 }
