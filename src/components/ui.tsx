@@ -109,7 +109,19 @@ export function ContextoTarea({ tarea }: { tarea: Pick<Tarea, "proyecto" | "fase
   return null;
 }
 
-export function ListaTareas({ tareas, vacio, contexto = true }: { tareas: Tarea[]; vacio: string; /** Mostrar proyecto/campaña de cada tarea. */ contexto?: boolean }) {
+export function ListaTareas({
+  tareas,
+  vacio,
+  contexto = true,
+  extra,
+}: {
+  tareas: Tarea[];
+  vacio: string;
+  /** Mostrar proyecto/campaña de cada tarea. */
+  contexto?: boolean;
+  /** Avisos extra debajo del título (p. ej. seguimiento de lo que asigné). */
+  extra?: (t: Tarea) => ReactNode;
+}) {
   if (!tareas.length) {
     return <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-gris">{vacio}</p>;
   }
@@ -136,6 +148,7 @@ export function ListaTareas({ tareas, vacio, contexto = true }: { tareas: Tarea[
                   <span className="rounded-full bg-fondo px-2 py-0.5 font-medium text-noche ring-1 ring-linea">{t.area?.nombre}</span>
                   {contexto && <ContextoTarea tarea={t} />}
                   <InsigniaPrioridad prioridad={t.prioridad} />
+                  {extra?.(t)}
                 </p>
               </div>
               <div className="flex min-w-0 items-center gap-2 text-sm text-noche">
