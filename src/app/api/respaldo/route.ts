@@ -11,5 +11,5 @@ export async function POST() {
   // Primero los correos al jefe y al mentor de las inscripciones nuevas; después, la copia a Google.
   await avisarInscripcionesNuevas();
   const r = await respaldarAcademy();
-  return NextResponse.json({ ok: r.ok });
+  return NextResponse.json({ ok: r.ok, ...(r.ok ? {} : { mensaje: r.mensaje }) });
 }

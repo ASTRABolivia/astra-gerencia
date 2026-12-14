@@ -28,8 +28,29 @@ export async function crearCliente() {
  * Cliente con la clave secreta (service role). Ignora los permisos:
  * úsalo SOLO en acciones del servidor después de comprobar que quien llama es admin.
  */
+let claveRevisada = false;
+
+/** Avisa en los registros (sin mostrar la clave) si SUPABASE_SERVICE_ROLE_KEY no es la clave secreta. */
+function revisarClave(clave: string) {
+  if (claveRevisada) return;
+  claveRevisada = true;
+  let tipo = "desconocida";
+  if (clave.startsWith("sb_secret_")) tipo = "secreta";
+  else if (clave.startsWith("sb_publishable_")) tipo = "pública (publishable)";
+  else if (clave.split(".").length === 3) {
+    try {
+      tipo = JSON.parse(Buffer.from(clave.split(".")[1], "base64url").toString()).role === "service_role" ? "secreta" : "pública (anon)";
+    } catch {}
+  }
+  if (/[^\x21-\x7e]/.test(clave)) tipo = "con caracteres inválidos";
+  if (tipo !== "secreta") {
+    console.error(`[supabase] SUPABASE_SERVICE_ROLE_KEY no es la clave secreta (es ${tipo}, largo ${clave.length}). Cópiala de Supabase → Project Settings → API Keys → secret/service_role.`);
+  }
+}
+
 export function crearClienteAdmin() {
-  const clave = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const clave = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!clave) throw new Error("Falta SUPABASE_SERVICE_ROLE_KEY en las variables de entorno.");
+  revisarClave(clave);
   return createClient(url, clave, { auth: { persistSession: false, autoRefreshToken: false } });
 }
