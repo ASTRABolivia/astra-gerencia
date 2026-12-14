@@ -16,7 +16,10 @@ import {
   rutaColegio,
   textoGrupo,
   textoMentores,
-  tituloGrupo,
+  fechasGrupo,
+  lugarYCursos,
+  nombrePrincipal,
+  textoHorario,
   type Grupo,
   type Inscripcion,
 } from "@/lib/academy-opciones";
@@ -72,9 +75,11 @@ export default async function ListaGrupo({ params }: { params: Promise<{ id: str
             {nombreTipo(grupo.tipo)}
             {grupo.tipo === "taller" && grupo.para_todos && " · abierto a cualquier colegio"}
           </p>
-          <h2 className="titulo-astra mt-1 text-2xl">{tituloGrupo(grupo).replace(/^Taller · /, "")}</h2>
+          <h2 className="titulo-astra mt-1 text-2xl">{nombrePrincipal(grupo)}</h2>
+          {grupo.tipo === "taller" && grupo.nombre.trim() && <p className="mt-1 text-sm font-semibold text-[#2f8a76]">{lugarYCursos(grupo)}</p>}
           <p className="mt-1 text-sm text-gris">
-            {textoGrupo(grupo)} · {mentoresDe(grupo).length > 1 ? "Mentores" : "Mentor"}: {textoMentores(grupo)}
+            {grupo.tipo === "taller" && grupo.nombre.trim() ? textoHorario(grupo) : textoGrupo(grupo)}
+            {fechasGrupo(grupo) && ` · ${fechasGrupo(grupo)}`} · {mentoresDe(grupo).length > 1 ? "Mentores" : "Mentor"}: {textoMentores(grupo)}
           </p>
         </div>
         <a href={`/gerencia/academy/exportar?grupo=${grupo.id}`} className="text-sm font-semibold text-rojo hover:underline">Descargar lista para Excel</a>
@@ -150,7 +155,7 @@ export default async function ListaGrupo({ params }: { params: Promise<{ id: str
             <Formulario accion={editarGrupo.bind(null, grupo.id)} className="space-y-4">
               {/* La clave cambia al guardar: el formulario vuelve a mostrar lo guardado (mentores incluidos). */}
               <CamposGrupo
-                key={JSON.stringify([grupo.tipo, grupo.mentor_id, mentoresDe(grupo).map((m) => m.id), grupo.cursos, grupo.nivel, grupo.dias, grupo.horario, grupo.iniciativa_id])}
+                key={JSON.stringify([grupo.tipo, grupo.mentor_id, mentoresDe(grupo).map((m) => m.id), grupo.cursos, grupo.nivel, grupo.dias, grupo.horario, grupo.iniciativa_id, grupo.nombre, grupo.inicio, grupo.fin])}
                 grupo={grupo}
                 cambiarTipo
                 mentores={(mentores ?? []) as { id: string; nombre: string; email: string }[]}

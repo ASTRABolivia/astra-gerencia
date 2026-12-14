@@ -130,8 +130,16 @@ export function CamposGrupo({
         <input name="programa" maxLength={120} defaultValue={grupo?.programa === "ASTRA Academy" ? "" : grupo?.programa} placeholder={taller ? "Ej.: Taller de cohetes" : "Ej.: Cohetería"} className={campo} />
       </label>
       <label className={`${etiqueta} sm:col-span-2`}>
-        Nombre del grupo <span className="font-normal text-gris">(opcional; lo ven los papás al elegir)</span>
-        <input name="nombre" maxLength={60} defaultValue={grupo?.nombre} placeholder="Ej.: Grupo A" className={campo} />
+        {taller ? "Nombre del taller" : "Nombre del grupo"}{" "}
+        <span className="font-normal text-gris">{taller ? "(es el título que ven el equipo y los papás)" : "(opcional; lo ven los papás al elegir)"}</span>
+        <input
+          name="nombre"
+          maxLength={60}
+          required={taller}
+          defaultValue={grupo?.nombre}
+          placeholder={taller ? "Ej.: Misión OAS al cosmos" : "Ej.: Grupo A"}
+          className={campo}
+        />
       </label>
 
       <fieldset className="sm:col-span-2">
@@ -177,10 +185,16 @@ export function CamposGrupo({
         Sede o aula
         <input name="sede" maxLength={80} defaultValue={grupo?.sede} placeholder="Ej.: Sopocachi" className={campo} />
       </label>
-      <label className={etiqueta}>
-        Empieza el <span className="font-normal text-gris">(opcional)</span>
-        <input name="inicio" type="date" defaultValue={grupo?.inicio ?? ""} className={campo} />
-      </label>
+      <div className="grid grid-cols-2 gap-2 sm:col-span-2">
+        <label className={etiqueta}>
+          Empieza el
+          <input name="inicio" type="date" defaultValue={grupo?.inicio ?? ""} className={campo} />
+        </label>
+        <label className={etiqueta}>
+          Termina el
+          <input name="fin" type="date" defaultValue={grupo?.fin ?? ""} className={campo} />
+        </label>
+      </div>
       <div className="grid grid-cols-3 gap-2 sm:col-span-2">
         <label className={etiqueta}>
           {taller ? "Edad desde" : "Edad mínima"}

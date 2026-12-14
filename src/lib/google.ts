@@ -278,11 +278,11 @@ async function filasAcademy(): Promise<Record<(typeof PESTANAS)[number], Fila[]>
       ]);
     }
   }
-  const tablaGrupos: Fila[] = [["Tipo", "Colegio o lugar", "Cursos", "Programa", "Nombre del grupo", "Días", "Horario", "Sede", "Edades", "Cupo", "Inscritos", "Mentores", "Inicio", "Abierto"]];
+  const tablaGrupos: Fila[] = [["Tipo", "Colegio o lugar", "Cursos", "Programa", "Nombre del grupo", "Días", "Horario", "Sede", "Edades", "Cupo", "Inscritos", "Mentores", "Inicio", "Fin", "Abierto"]];
   for (const g of grupos ?? []) {
     const inscritos = ((g.inscritos ?? []) as { estado: string }[]).filter((x) => x.estado === "asignada" || x.estado === "confirmada").length;
     const edades = g.edad_min != null || g.edad_max != null ? `${g.edad_min ?? ""}–${g.edad_max ?? ""}` : "";
-    tablaGrupos.push([nombreTipo(g.tipo), g.colegio, cursosDe(g), g.programa, g.nombre, g.dias, g.horario, g.sede, edades, g.cupo ?? "", inscritos, mentor(g as G), g.inicio ?? "", si(g.abierto)]);
+    tablaGrupos.push([nombreTipo(g.tipo), g.colegio, cursosDe(g), g.programa, g.nombre, g.dias, g.horario, g.sede, edades, g.cupo ?? "", inscritos, mentor(g as G), g.inicio ?? "", g.fin ?? "", si(g.abierto)]);
   }
   return { Presencial: presencial, Virtual: virtual, Grupos: tablaGrupos };
 }

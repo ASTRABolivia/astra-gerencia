@@ -89,15 +89,15 @@ export default async function TalleresAcademy({ searchParams }: { searchParams: 
               <a href={`${URL_NEXUS}/inscripcion`} target="_blank" rel="noreferrer" className="font-semibold text-rojo hover:underline">
                 Formulario de inscripción ↗
               </a>
-              <Link href="/academy/eventos" className="font-semibold text-rojo hover:underline">
-                Eventos
+              <Link href="/academy/eventos" className="font-semibold text-rojo hover:underline" title="Un evento de tipo «Taller» aparece aquí solo">
+                + Nuevo taller (como evento)
               </Link>
             </span>
           </div>
 
           {talleres.length === 0 && sueltos.length === 0 && (
             <Tarjeta className="text-center text-sm text-gris">
-              Todavía no hay talleres. Un evento de Academy de tipo «Taller» aparece aquí solo; también puedes crear el taller en «Tareas y talleres».
+              Todavía no hay talleres. Carga un evento de tipo «Taller» en la pestaña Eventos: aparece aquí solo, sin crearlo otra vez.
             </Tarjeta>
           )}
 

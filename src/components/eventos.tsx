@@ -90,11 +90,12 @@ export function FilaEvento({
               <summary className="cursor-pointer text-xs font-semibold text-rojo">Editar</summary>
               <Formulario accion={editarEvento.bind(null, e.id)} className="mt-3 space-y-3">
                 <CamposEvento e={e} />
-                <div className="flex flex-wrap items-center gap-3">
-                  <Boton>Guardar</Boton>
-                  <BotonConfirmar accion={borrarEvento.bind(null, e.id)} pregunta={`¿Borrar el evento “${e.titulo}”?`}>Borrar</BotonConfirmar>
-                </div>
+                <Boton>Guardar</Boton>
               </Formulario>
+              {/* Fuera del formulario de edición: un formulario no puede ir dentro de otro. */}
+              <div className="mt-3">
+                <BotonConfirmar accion={borrarEvento.bind(null, e.id)} pregunta={`¿Borrar el evento “${e.titulo}”?`}>Borrar</BotonConfirmar>
+              </div>
             </details>
           )}
         </div>

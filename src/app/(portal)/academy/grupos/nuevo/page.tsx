@@ -5,7 +5,7 @@ import { Boton, Formulario } from "@/components/formulario";
 import { Tarjeta } from "@/components/ui";
 import { obtenerAcademy } from "@/lib/academy";
 import { crearGrupo } from "@/lib/acciones/academy";
-import { SELECT_GRUPO, tituloGrupo, type Grupo } from "@/lib/academy-opciones";
+import { SELECT_GRUPO, nombrePrincipal, type Grupo } from "@/lib/academy-opciones";
 
 /**
  * Nuevo grupo en su propia página. Sirve para duplicar uno (?duplicar=<id>: se copian todos sus datos y mentores,
@@ -36,7 +36,7 @@ export default async function NuevoGrupo({ searchParams }: { searchParams: Promi
         <p className={`text-[11px] font-bold uppercase tracking-wide ${tipo === "taller" ? "text-[#9a5a12]" : "text-[#2f8a76]"}`}>
           {grupo ? "Duplicar grupo" : tipo === "taller" ? "Nuevo grupo de taller" : "Nuevo curso modular"}
         </p>
-        <h2 className="titulo-astra mt-1 text-2xl">{grupo ? tituloGrupo(grupo) : (taller?.nombre ?? (tipo === "taller" ? "Taller" : "Curso modular"))}</h2>
+        <h2 className="titulo-astra mt-1 text-2xl">{grupo ? nombrePrincipal(grupo) : (taller?.nombre ?? (tipo === "taller" ? "Taller" : "Curso modular"))}</h2>
         {grupo && (
           <p className="mt-1 text-sm text-gris">Se copian los datos y los mentores del grupo (no sus estudiantes). Cambia el horario, los días o lo que haga falta.</p>
         )}

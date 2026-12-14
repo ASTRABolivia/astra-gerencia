@@ -1,4 +1,5 @@
 // Inscripciones y grupos presenciales de Academy: textos y utilidades que también usa el navegador.
+import { fecha } from "./formato";
 
 export type EstadoInscripcion = "nueva" | "asignada" | "confirmada" | "espera" | "baja";
 
@@ -71,6 +72,7 @@ export type Grupo = {
   edad_max: number | null;
   cupo: number | null;
   inicio: string | null;
+  fin: string | null;
   mentor_id: string | null;
   abierto: boolean;
   mentor?: Persona | null;
@@ -141,10 +143,33 @@ export const rutaColegio = (colegio: string) => `/academy/colegios/${encodeURICo
 export const cursosDe = (g: Pick<Grupo, "nivel"> & { tipo?: string | null; cursos?: string[] | null }) =>
   g.tipo === "taller" ? textoCursos(g.cursos) : nombreNivel(g.nivel);
 
-/** "Despertar · 3° y 4° de primaria", "Taller · San Agustín · 3° a 5° de primaria" (o el programa, si no es de un colegio). */
-export function tituloGrupo(g: Pick<Grupo, "colegio" | "nivel" | "programa"> & { tipo?: string | null; cursos?: string[] | null }) {
-  const base = g.colegio ? [g.colegio, cursosDe(g)].filter(Boolean).join(" · ") : g.programa;
-  return g.tipo === "taller" ? `Taller · ${base}` : base;
+/** "San Agustín · 3° a 5° de primaria" */
+export const lugarYCursos = (g: Pick<Grupo, "colegio" | "nivel" | "programa"> & { tipo?: string | null; cursos?: string[] | null }) =>
+  g.colegio ? [g.colegio, cursosDe(g)].filter(Boolean).join(" · ") : g.programa;
+
+/**
+ * Título del grupo. Curso modular: "Despertar · 3° y 4° de primaria".
+ * Taller: el nombre que le puso el jefe ("Taller · Misión OAS al cosmos"); si no tiene, "Taller · San Agustín · 3° a 5° de primaria".
+ */
+export function tituloGrupo(g: Pick<Grupo, "colegio" | "nivel" | "programa"> & { tipo?: string | null; cursos?: string[] | null; nombre?: string | null }) {
+  if (g.tipo === "taller") return `Taller · ${g.nombre?.trim() || lugarYCursos(g)}`;
+  return lugarYCursos(g);
+}
+
+/** Nombre principal en las tarjetas y en la página del grupo (sin la palabra "Taller"). */
+export const nombrePrincipal = (g: Parameters<typeof tituloGrupo>[0]) => tituloGrupo(g).replace(/^Taller · /, "");
+
+/** "Del 14 dic 2026 al 19 dic 2026", "Empieza el …", "Termina el …" o "". */
+export function fechasGrupo(g: Pick<Grupo, "inicio" | "fin">) {
+  if (g.inicio && g.fin) return g.inicio === g.fin ? `El ${fecha(g.inicio)}` : `Del ${fecha(g.inicio)} al ${fecha(g.fin)}`;
+  if (g.inicio) return `Empieza el ${fecha(g.inicio)}`;
+  if (g.fin) return `Termina el ${fecha(g.fin)}`;
+  return "";
+}
+
+/** "Lunes y miércoles · 10:00 a 12:00 · Sede C401 · 9 a 12 años" (sin el nombre del grupo). */
+export function textoHorario(g: Pick<Grupo, "dias" | "horario" | "sede" | "edad_min" | "edad_max">) {
+  return textoGrupo({ ...g, nombre: "" });
 }
 
 /** "Sábados · 9:00 a 11:00 · Sede Sopocachi · 8 a 12 años" */

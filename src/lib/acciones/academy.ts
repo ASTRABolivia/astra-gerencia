@@ -40,6 +40,7 @@ function datosGrupo(fd: FormData) {
     edad_max: numero(fd, "edad_max"),
     cupo: numero(fd, "cupo"),
     inicio: texto(fd, "inicio", 10) || null,
+    fin: texto(fd, "fin", 10) || null,
     abierto: fd.get("abierto") === "on",
   };
   // Mentores: el primero es el principal (mentor_id); los demás van a ac_grupo_mentores.
@@ -51,6 +52,8 @@ function datosGrupo(fd: FormData) {
   if ([d.edad_min, d.edad_max, d.cupo].some((n) => Number.isNaN(n))) return { error: "Revisa las edades y el cupo: deben ser números." } as const;
   if (taller && (d.edad_min == null || d.edad_max == null)) return { error: "Escribe las edades del taller (desde y hasta)." } as const;
   if (d.edad_min != null && d.edad_max != null && d.edad_min > d.edad_max) return { error: "La edad mínima no puede ser mayor que la máxima." } as const;
+  if (taller && d.nombre.length < 2) return { error: "Escribe el nombre del taller (ej.: Misión OAS al cosmos)." } as const;
+  if (d.inicio && d.fin && d.fin < d.inicio) return { error: "La fecha de fin no puede ser antes del inicio." } as const;
   return { d: { ...d, mentor_id: mentores[0] ?? null }, mentores } as const;
 }
 
