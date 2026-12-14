@@ -5,16 +5,17 @@ import { usePathname } from "next/navigation";
 import { pestanaAcademy } from "@/components/academy/cabecera";
 
 /** Pestañas de la vista Academy. Un mentor de fuera del área solo ve sus grupos. */
-export function SubnavAcademy({ delArea, espera }: { delArea: boolean; espera: number }) {
+export function SubnavAcademy({ delArea, espera }: { delArea: boolean; espera: { modular: number; taller: number } }) {
   const ruta = usePathname();
   const pestanas = delArea
     ? [
         {
           href: "/academy",
-          texto: "Colegios y grupos",
+          texto: "Cursos modulares",
           activo: ruta === "/academy" || ["/academy/colegios", "/academy/grupos"].some((r) => ruta.startsWith(r)),
-          cuenta: espera,
+          cuenta: espera.modular,
         },
+        { href: "/academy/talleres", texto: "Talleres", activo: ruta.startsWith("/academy/talleres"), cuenta: espera.taller },
         { href: "/academy/estudiantes", texto: "Estudiantes", activo: ruta.startsWith("/academy/estudiantes") },
         { href: "/academy/virtual", texto: "Cursos virtuales", activo: ruta.startsWith("/academy/virtual") },
         { href: "/academy/tareas", texto: "Tareas y talleres", activo: ruta.startsWith("/academy/tareas") },

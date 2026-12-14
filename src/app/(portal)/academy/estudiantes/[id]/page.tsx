@@ -11,9 +11,11 @@ import {
   edad,
   enlaceWhatsapp,
   estadoInscripcion,
-  rutaColegio,
   textoGrupo,
   tituloGrupo,
+  TIPOS_GRUPO,
+  mentoresDe,
+  nombreTipo,
   type Grupo,
   type Inscripcion,
 } from "@/lib/academy-opciones";
@@ -99,6 +101,9 @@ export default async function PerfilEstudiante({ params }: { params: Promise<{ i
           <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gris">
             {[anios != null && `${anios} años`, e.est_curso, e.est_colegio].filter(Boolean).join(" · ")}
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${est.clase}`}>{est.nombre}</span>
+            {e.modalidad === "presencial" && (
+              <span className="rounded-full bg-fondo px-2.5 py-0.5 text-xs font-semibold text-noche ring-1 ring-linea">{nombreTipo(e.oferta)}</span>
+            )}
           </p>
           {jefe && (
             <div className="mt-2">
@@ -246,13 +251,19 @@ export default async function PerfilEstudiante({ params }: { params: Promise<{ i
             <Seccion className="mb-4">Grupo</Seccion>
             {grupo ? (
               <div className="space-y-2 text-sm">
-                <Link href={rutaColegio(grupo.colegio)} className="font-semibold text-noche hover:underline">
+                <Link href={`/academy/grupos/${grupo.id}`} className="font-semibold text-noche hover:underline">
                   {tituloGrupo(grupo)}
                 </Link>
                 <p className="text-gris">{textoGrupo(grupo)}</p>
-                <p className="flex items-center gap-2 text-noche">
-                  <Avatar persona={grupo.mentor ?? null} /> Mentor: {grupo.mentor ? nombreDe(grupo.mentor) : "sin asignar"}
-                </p>
+                {mentoresDe(grupo).length ? (
+                  mentoresDe(grupo).map((m) => (
+                    <p key={m.id} className="flex items-center gap-2 text-noche">
+                      <Avatar persona={m} /> Mentor: {nombreDe(m)}
+                    </p>
+                  ))
+                ) : (
+                  <p className="text-gris">Mentor: sin asignar</p>
+                )}
               </div>
             ) : (
               <p className="text-sm text-gris">Todavía no tiene grupo.</p>
@@ -264,10 +275,16 @@ export default async function PerfilEstudiante({ params }: { params: Promise<{ i
                     {grupo ? "Cambiar de grupo" : "Asignar grupo"}
                     <select name="grupo_id" defaultValue={e.grupo_id ?? ""} className={campo}>
                       <option value="">Sin grupo (en espera)</option>
-                      {grupos.map((x) => (
-                        <option key={x.id} value={x.id}>
-                          {tituloGrupo(x)} · {textoGrupo(x)}
-                        </option>
+                      {TIPOS_GRUPO.map((t) => (
+                        <optgroup key={t.clave} label={t.plural}>
+                          {grupos
+                            .filter((x) => x.tipo === t.clave)
+                            .map((x) => (
+                              <option key={x.id} value={x.id}>
+                                {tituloGrupo(x)} · {textoGrupo(x)}
+                              </option>
+                            ))}
+                        </optgroup>
                       ))}
                     </select>
                   </label>
@@ -296,7 +313,7 @@ export default async function PerfilEstudiante({ params }: { params: Promise<{ i
             )}
           </Tarjeta>
 
-          {(delArea || grupo?.mentor_id === perfil.id) && (
+          {(delArea || (grupo && mentoresDe(grupo).some((m) => m.id === perfil.id))) && (
             <Tarjeta>
               <Seccion className="mb-3">Observaciones del equipo</Seccion>
               <Formulario accion={guardarNotas.bind(null, e.id)} className="space-y-2">

@@ -1,16 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CamposGrupo } from "@/components/academy/campos-grupo";
+import { TarjetaGrupo } from "@/components/academy/tarjeta-grupo";
 import { Boton, Formulario } from "@/components/formulario";
 import { Seccion, Tarjeta } from "@/components/ui";
 import { obtenerAcademy } from "@/lib/academy";
 import { crearGrupo } from "@/lib/acciones/academy";
-import { NIVELES, SELECT_GRUPO, nombreNivel, textoGrupo, type Grupo } from "@/lib/academy-opciones";
-import { fecha } from "@/lib/formato";
+import { CURSOS, NIVELES, SELECT_GRUPO, type Grupo, type TipoGrupo } from "@/lib/academy-opciones";
 
-/** Un colegio: sus grupos (cursos), con horario, mentor y cuántos estudiantes tiene cada uno. */
-export default async function ColegioAcademy({ params }: { params: Promise<{ colegio: string }> }) {
+/** Un colegio: sus cursos modulares y sus talleres, con horario, mentores y cuántos estudiantes tiene cada uno. */
+export default async function ColegioAcademy({ params, searchParams }: { params: Promise<{ colegio: string }>; searchParams: Promise<{ nuevo?: string }> }) {
   const colegio = decodeURIComponent((await params).colegio);
+  const { nuevo } = await searchParams;
   const { supabase, academy, jefe, perfil } = await obtenerAcademy();
   const sinColegio = colegio === "Sin colegio";
   const consulta = supabase.from("ac_grupos").select(SELECT_GRUPO).order("nivel").order("inicio");
@@ -19,14 +20,65 @@ export default async function ColegioAcademy({ params }: { params: Promise<{ col
     supabase.from("ac_inscripciones").select("grupo_id, estado").not("grupo_id", "is", null).in("estado", ["asignada", "confirmada"]),
     jefe ? supabase.from("perfiles").select("id, nombre, email").eq("activo", true).order("nombre") : Promise.resolve({ data: [] }),
     jefe
-      ? supabase.from("iniciativas").select("id, nombre").eq("area_id", academy.id).in("tipo", ["taller", "curso"]).eq("estado", "activa").order("nombre")
+      ? supabase.from("iniciativas").select("id, nombre, tipo").eq("area_id", academy.id).in("tipo", ["taller", "curso"]).eq("estado", "activa").order("nombre")
       : Promise.resolve({ data: [] }),
   ]);
-  const grupos = ((gruposData ?? []) as unknown as Grupo[]).sort(
-    (a, b) => NIVELES.findIndex((n) => n.clave === a.nivel) - NIVELES.findIndex((n) => n.clave === b.nivel),
-  );
+  const grupos = (gruposData ?? []) as unknown as Grupo[];
   if (!grupos.length && !jefe) notFound();
   const lista = (inscritos ?? []) as { grupo_id: string; estado: string }[];
+  const modulares = grupos
+    .filter((g) => g.tipo !== "taller")
+    .sort((a, b) => NIVELES.findIndex((n) => n.clave === a.nivel) - NIVELES.findIndex((n) => n.clave === b.nivel));
+  const talleres = grupos
+    .filter((g) => g.tipo === "taller")
+    .sort((a, b) => CURSOS.indexOf(a.cursos[0] ?? "") - CURSOS.indexOf(b.cursos[0] ?? ""));
+
+  const seccion = (titulo: string, gs: Grupo[], vacio: string) => (
+    <section className="min-w-0">
+      <Seccion className="mb-4">
+        {titulo} ({gs.length})
+      </Seccion>
+      {gs.length === 0 ? (
+        <Tarjeta className="text-center text-sm text-gris">{vacio}</Tarjeta>
+      ) : (
+        <ul className="grid gap-4 md:grid-cols-2">
+          {gs.map((g) => (
+            <li key={g.id}>
+              <TarjetaGrupo
+                grupo={g}
+                inscritos={lista.filter((x) => x.grupo_id === g.id).length}
+                confirmados={lista.filter((x) => x.grupo_id === g.id && x.estado === "confirmada").length}
+                yo={perfil.id}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+
+  const formulario = (tipo: TipoGrupo) => (
+    <details open={nuevo === tipo} className="group rounded-2xl bg-white p-5 ring-1 ring-linea">
+      <summary className="cursor-pointer list-none text-sm font-bold text-noche">
+        <span className="mr-1 inline-block transition group-open:rotate-90">›</span>
+        {tipo === "taller" ? `Nuevo taller en ${colegio}` : `Nuevo curso modular en ${colegio}`}
+      </summary>
+      <p className="mt-2 mb-4 text-xs text-gris">
+        {tipo === "taller"
+          ? "Elige los cursos que acepta (uno o varios), las edades, el horario y los mentores."
+          : "Elige los cursos (por ejemplo, 5° y 6° de primaria), el horario y los mentores."}
+      </p>
+      <Formulario accion={crearGrupo} className="space-y-4">
+        <CamposGrupo
+          tipo={tipo}
+          colegioInicial={colegio}
+          mentores={(mentores ?? []) as { id: string; nombre: string; email: string }[]}
+          iniciativas={(iniciativas ?? []) as { id: string; nombre: string; tipo: string }[]}
+        />
+        <Boton className="w-full">{tipo === "taller" ? "Crear taller" : "Crear curso modular"}</Boton>
+      </Formulario>
+    </details>
+  );
 
   return (
     <div className="space-y-6">
@@ -39,65 +91,16 @@ export default async function ColegioAcademy({ params }: { params: Promise<{ col
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <section className="min-w-0">
-          <Seccion className="mb-4">Cursos ({grupos.length})</Seccion>
-          {grupos.length === 0 ? (
-            <Tarjeta className="text-center text-sm text-gris">Este colegio todavía no tiene grupos.</Tarjeta>
-          ) : (
-            <ul className="grid gap-4 md:grid-cols-2">
-              {grupos.map((g) => {
-                const n = lista.filter((x) => x.grupo_id === g.id).length;
-                const confirmados = lista.filter((x) => x.grupo_id === g.id && x.estado === "confirmada").length;
-                const lleno = g.cupo != null && n >= g.cupo;
-                return (
-                  <li key={g.id}>
-                    <Link
-                      href={`/academy/grupos/${g.id}`}
-                      className="flex h-full flex-col rounded-2xl bg-white p-5 ring-1 ring-linea transition hover:-translate-y-0.5 hover:ring-[#44ae97]"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-lg font-bold leading-snug text-noche">
-                          {g.mentor_id === perfil.id && <span title="Eres el mentor">★ </span>}
-                          {nombreNivel(g.nivel) || g.programa}
-                        </p>
-                        <span
-                          className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                            !g.abierto ? "bg-slate-100 text-slate-600" : lleno ? "bg-amber-100 text-amber-900" : "bg-[#e8f5f1] text-[#2f8a76]"
-                          }`}
-                        >
-                          {!g.abierto ? "Cerrado" : lleno ? "Lleno" : "Abierto"}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-sm text-gris">{textoGrupo(g)}</p>
-                      <p className="mt-3 text-sm text-noche">
-                        <strong>{n}</strong>
-                        {g.cupo != null && ` de ${g.cupo}`} estudiantes · {confirmados} confirmados
-                      </p>
-                      <p className="mt-auto pt-3 text-xs text-gris">
-                        Mentor: {g.mentor ? g.mentor.nombre || g.mentor.email : "sin asignar"}
-                        {g.inicio && ` · Empieza el ${fecha(g.inicio)}`}
-                      </p>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
+        <div className="min-w-0 space-y-8">
+          {seccion("Cursos modulares", modulares, "Este colegio todavía no tiene cursos modulares.")}
+          {seccion("Talleres", talleres, "Este colegio todavía no tiene talleres.")}
+        </div>
 
         {jefe && !sinColegio && (
-          <Tarjeta className="h-fit">
-            <h3 className="titulo-astra mb-1 text-sm tracking-wide">Nuevo curso en {colegio}</h3>
-            <p className="mb-4 text-xs text-gris">Elige los cursos (por ejemplo, 5° y 6° de primaria), el horario y el mentor.</p>
-            <Formulario accion={crearGrupo} className="space-y-4">
-              <CamposGrupo
-                colegioInicial={colegio}
-                mentores={(mentores ?? []) as { id: string; nombre: string; email: string }[]}
-                iniciativas={(iniciativas ?? []) as { id: string; nombre: string }[]}
-              />
-              <Boton className="w-full">Crear curso</Boton>
-            </Formulario>
-          </Tarjeta>
+          <div className="h-fit space-y-3">
+            {formulario("modular")}
+            {formulario("taller")}
+          </div>
         )}
       </div>
     </div>

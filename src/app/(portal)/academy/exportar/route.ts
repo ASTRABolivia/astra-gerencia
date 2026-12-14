@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { edad, textoGrupo, type Grupo, type Inscripcion } from "@/lib/academy-opciones";
+import { edad, nombreTipo, textoGrupo, type Grupo, type Inscripcion } from "@/lib/academy-opciones";
 import { crearCliente } from "@/lib/supabase/server";
 
 /** Descarga para Excel (CSV) de las inscripciones o de la lista de un grupo. Respeta los permisos (RLS). */
@@ -17,9 +17,9 @@ export async function GET(request: NextRequest) {
   if (error) return new NextResponse("Sin permiso", { status: 403 });
 
   const filas = [
-    ["Estado", "Programa", "Grupo", "Nombres", "Apellidos", "Edad", "Fecha de nacimiento", "Colegio", "Curso", "Ciudad", "Mamá/papá/tutor", "Parentesco", "Celular (WhatsApp)", "Correo", "Salud", "Autoriza fotos", "Notas", "Fecha de inscripción"],
+    ["Estado", "Quiere", "Programa", "Grupo", "Nombres", "Apellidos", "Edad", "Fecha de nacimiento", "Colegio", "Curso", "Ciudad", "Mamá/papá/tutor", "Parentesco", "Celular (WhatsApp)", "Correo", "Salud", "Autoriza fotos", "Notas", "Fecha de inscripción"],
     ...((data ?? []) as (Inscripcion & { grupo: Grupo | null })[]).map((i) => [
-      i.estado, i.grupo?.programa ?? i.programa, i.grupo ? textoGrupo(i.grupo) : "", i.est_nombres, i.est_apellidos, String(edad(i.est_fecha_nacimiento) ?? ""),
+      i.estado, nombreTipo(i.oferta), i.grupo?.programa ?? i.programa, i.grupo ? textoGrupo(i.grupo) : "", i.est_nombres, i.est_apellidos, String(edad(i.est_fecha_nacimiento) ?? ""),
       i.est_fecha_nacimiento ?? "", i.est_colegio, i.est_curso, i.est_ciudad, i.es_adulto ? "(se inscribió solo/a)" : i.tut_nombre, i.tut_parentesco,
       i.tut_celular, i.tut_correo, i.salud, i.autoriza_fotos ? "Sí" : "No", i.notas, i.creado_en.slice(0, 10),
     ]),

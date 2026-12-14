@@ -40,4 +40,6 @@ export type Iniciativa = {
   fecha_inicio: string | null;
   fecha_fin: string | null;
   creado_en: string;
+  /** Evento del que salió (un evento de Academy de tipo taller o curso crea su taller/curso). */
+  evento_id?: string | null;
 };

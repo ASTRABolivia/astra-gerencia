@@ -4,9 +4,9 @@ import { BotonAccion } from "@/components/formulario";
 import { Tarjeta, campo } from "@/components/ui";
 import { fotosDe, obtenerAcademy } from "@/lib/academy";
 import { cambiarEstadoInscripcion } from "@/lib/acciones/academy";
-import { ESTADOS_INSCRIPCION, SELECT_GRUPO, edad, enlaceWhatsapp, estadoInscripcion, tituloGrupo, type Grupo, type Inscripcion } from "@/lib/academy-opciones";
+import { ESTADOS_INSCRIPCION, SELECT_GRUPO, TIPOS_GRUPO, edad, enlaceWhatsapp, estadoInscripcion, tituloGrupo, type Grupo, type Inscripcion } from "@/lib/academy-opciones";
 
-type Busqueda = { estado?: string; grupo?: string; q?: string };
+type Busqueda = { estado?: string; grupo?: string; oferta?: string; q?: string };
 
 /**
  * Academy → Estudiantes: todos los inscritos presenciales, con su foto o avatar, para entrar a su perfil
@@ -20,6 +20,7 @@ export default async function EstudiantesAcademy({ searchParams }: { searchParam
   let consulta = supabase.from("ac_inscripciones").select("*").eq("modalidad", "presencial").order("creado_en", { ascending: false }).limit(500);
   if (b.estado) consulta = consulta.eq("estado", b.estado);
   if (b.grupo) consulta = consulta.eq("grupo_id", b.grupo);
+  if (b.oferta === "modular" || b.oferta === "taller") consulta = consulta.eq("oferta", b.oferta);
   if (q) consulta = consulta.or(`est_nombres.ilike.%${q}%,est_apellidos.ilike.%${q}%,tut_nombre.ilike.%${q}%,est_colegio.ilike.%${q}%`);
   const [{ data }, { data: gruposData }, { data: conteoData }] = await Promise.all([
     consulta,
@@ -70,6 +71,14 @@ export default async function EstudiantesAcademy({ searchParams }: { searchParam
             </option>
           ))}
         </select>
+        <select name="oferta" defaultValue={b.oferta ?? ""} className={`${campo} !mt-0 max-w-[13rem]`}>
+          <option value="">Modulares y talleres</option>
+          {TIPOS_GRUPO.map((t) => (
+            <option key={t.clave} value={t.clave}>
+              {t.plural}
+            </option>
+          ))}
+        </select>
         <select name="estado" defaultValue={b.estado ?? ""} className={`${campo} !mt-0 max-w-[14rem]`}>
           <option value="">Todos los estados</option>
           {ESTADOS_INSCRIPCION.map((e) => (
@@ -85,7 +94,7 @@ export default async function EstudiantesAcademy({ searchParams }: { searchParam
       </form>
 
       {estudiantes.length === 0 ? (
-        <Tarjeta className="text-center text-sm text-gris">{q || b.estado || b.grupo ? "Nadie coincide con ese filtro." : "Todavía no hay estudiantes inscritos."}</Tarjeta>
+        <Tarjeta className="text-center text-sm text-gris">{q || b.estado || b.grupo || b.oferta ? "Nadie coincide con ese filtro." : "Todavía no hay estudiantes inscritos."}</Tarjeta>
       ) : (
         <ul className="divide-y divide-linea overflow-hidden rounded-2xl bg-white ring-1 ring-linea">
           {estudiantes.map((e) => {
@@ -102,6 +111,7 @@ export default async function EstudiantesAcademy({ searchParams }: { searchParam
                       {anios != null && <span className="font-normal text-gris"> · {anios} años</span>}
                     </span>
                     <span className="block truncate text-sm text-gris">
+                      {e.oferta === "taller" && <span className="mr-1.5 rounded-full bg-[#fdeedd] px-2 py-0.5 text-[11px] font-semibold text-[#9a5a12]">Taller</span>}
                       {e.est_colegio} · {e.est_curso}
                       {g ? ` → ${tituloGrupo(g)}${g.dias ? ` (${g.dias})` : ""}` : " → sin grupo"}
                     </span>

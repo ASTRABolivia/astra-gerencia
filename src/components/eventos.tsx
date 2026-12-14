@@ -109,11 +109,14 @@ export async function EventosArea({
   areaId,
   perfil,
   jefe,
+  extraDe,
 }: {
   supabase: SupabaseClient;
   areaId: string;
   perfil: Perfil;
   jefe: boolean;
+  /** Algo más debajo de cada evento (en Academy: el taller y sus grupos). */
+  extraDe?: (e: Evento) => React.ReactNode;
 }) {
   const { data } = await supabase
     .from("eventos")
@@ -134,14 +137,14 @@ export async function EventosArea({
           <p className="mb-2 text-xs text-gris">Marketing los ve en su calendario para preparar las campañas y la cobertura.</p>
           {proximos.length === 0 && <p className="py-4 text-sm text-gris">No hay eventos próximos. Carga el primero en el formulario.</p>}
           <ul className="divide-y divide-linea">
-            {proximos.map((e) => <FilaEvento key={e.id} e={e} puedeEditar={puede(e)} />)}
+            {proximos.map((e) => <FilaEvento key={e.id} e={e} puedeEditar={puede(e)} extra={extraDe?.(e)} />)}
           </ul>
         </Tarjeta>
         {pasados.length > 0 && (
           <details className="rounded-2xl bg-white p-5 ring-1 ring-linea">
             <summary className="cursor-pointer text-sm font-semibold text-noche">Eventos pasados ({pasados.length})</summary>
             <ul className="mt-2 divide-y divide-linea">
-              {pasados.map((e) => <FilaEvento key={e.id} e={e} puedeEditar={puede(e)} />)}
+              {pasados.map((e) => <FilaEvento key={e.id} e={e} puedeEditar={puede(e)} extra={extraDe?.(e)} />)}
             </ul>
           </details>
         )}

@@ -22,8 +22,43 @@ export const NIVELES: { clave: string; nombre: string }[] = [
 ];
 export const nombreNivel = (n: string | null) => NIVELES.find((x) => x.clave === n)?.nombre ?? "";
 
+/** Dos modelos de clase: cursos modulares (un colegio y un nivel de dos cursos) y talleres (por edades, uno o varios cursos). */
+export type TipoGrupo = "modular" | "taller";
+export const TIPOS_GRUPO: { clave: TipoGrupo; nombre: string; plural: string }[] = [
+  { clave: "modular", nombre: "Curso modular", plural: "Cursos modulares" },
+  { clave: "taller", nombre: "Taller", plural: "Talleres" },
+];
+export const nombreTipo = (t: string | null | undefined) => (t === "taller" ? "Taller" : "Curso modular");
+
+/** Cursos del colegio, tal como se guardan en la inscripción (igual que en el formulario de la plataforma). */
+export const CURSOS = [
+  ...[1, 2, 3, 4, 5, 6].map((n) => `${n}° de primaria`),
+  ...[1, 2, 3, 4, 5, 6].map((n) => `${n}° de secundaria`),
+];
+
+/** ["3° de primaria", "4° de primaria", "5° de primaria"] → "3° a 5° de primaria" */
+export function textoCursos(cursos: string[] | null | undefined): string {
+  const partes: string[] = [];
+  for (const nivel of ["primaria", "secundaria"]) {
+    const n = CURSOS.filter((c) => c.endsWith(nivel) && (cursos ?? []).includes(c))
+      .map((c) => Number(c[0]))
+      .sort((a, b) => a - b);
+    if (!n.length) continue;
+    const seguidos = n.every((x, i) => i === 0 || x === n[i - 1] + 1);
+    const numeros =
+      n.length === 1 ? `${n[0]}°` : seguidos && n.length > 2 ? `${n[0]}° a ${n.at(-1)}°` : `${n.slice(0, -1).map((x) => `${x}°`).join(", ")} y ${n.at(-1)}°`;
+    partes.push(`${numeros} de ${nivel}`);
+  }
+  return partes.join(" y ");
+}
+
+export type Persona = { id: string; nombre: string; email: string };
+
 export type Grupo = {
   id: string;
+  tipo: TipoGrupo;
+  cursos: string[];
+  para_todos: boolean;
   programa: string;
   colegio: string;
   nivel: string | null;
@@ -38,12 +73,22 @@ export type Grupo = {
   inicio: string | null;
   mentor_id: string | null;
   abierto: boolean;
-  mentor?: { id: string; nombre: string; email: string } | null;
+  mentor?: Persona | null;
+  otros?: { perfil: Persona | null }[];
 };
+
+/** Mentor principal y los demás mentores del grupo. */
+export function mentoresDe(g: Pick<Grupo, "mentor" | "otros">): Persona[] {
+  const lista = [g.mentor, ...(g.otros ?? []).map((o) => o.perfil)].filter((p): p is Persona => !!p);
+  return lista.filter((p, i) => lista.findIndex((x) => x.id === p.id) === i);
+}
+export const textoMentores = (g: Pick<Grupo, "mentor" | "otros">) =>
+  mentoresDe(g).map((p) => p.nombre || p.email).join(", ") || "sin asignar";
 
 export type Inscripcion = {
   id: string;
   modalidad: "presencial" | "virtual";
+  oferta: TipoGrupo;
   estado: EstadoInscripcion;
   est_nombres: string;
   est_apellidos: string;
@@ -68,7 +113,8 @@ export type Inscripcion = {
   creado_en: string;
 };
 
-export const SELECT_GRUPO = "*, mentor:perfiles!ac_grupos_mentor_id_fkey(id, nombre, email)";
+export const SELECT_GRUPO =
+  "*, mentor:perfiles!ac_grupos_mentor_id_fkey(id, nombre, email), otros:ac_grupo_mentores(perfil:perfiles(id, nombre, email))";
 
 /** Las oficinas de ASTRA Bolivia funcionan como un colegio más: ahí van quienes vienen de colegios sin grupos de ASTRA. */
 export const ASTRA_HOUSE = "ASTRA House";
@@ -91,9 +137,14 @@ export function textoDias(dias: string[]): string {
 /** Página de un colegio en la vista Academy. */
 export const rutaColegio = (colegio: string) => `/academy/colegios/${encodeURIComponent(colegio.trim() || "Sin colegio")}`;
 
-/** "Despertar · 3° y 4° de primaria" (o el programa, si el grupo no es de un colegio). */
-export function tituloGrupo(g: Pick<Grupo, "colegio" | "nivel" | "programa">) {
-  return g.colegio ? [g.colegio, nombreNivel(g.nivel)].filter(Boolean).join(" · ") : g.programa;
+/** Cursos del grupo: el nivel de un curso modular o los cursos que acepta un taller. */
+export const cursosDe = (g: Pick<Grupo, "nivel"> & { tipo?: string | null; cursos?: string[] | null }) =>
+  g.tipo === "taller" ? textoCursos(g.cursos) : nombreNivel(g.nivel);
+
+/** "Despertar · 3° y 4° de primaria", "Taller · San Agustín · 3° a 5° de primaria" (o el programa, si no es de un colegio). */
+export function tituloGrupo(g: Pick<Grupo, "colegio" | "nivel" | "programa"> & { tipo?: string | null; cursos?: string[] | null }) {
+  const base = g.colegio ? [g.colegio, cursosDe(g)].filter(Boolean).join(" · ") : g.programa;
+  return g.tipo === "taller" ? `Taller · ${base}` : base;
 }
 
 /** "Sábados · 9:00 a 11:00 · Sede Sopocachi · 8 a 12 años" */

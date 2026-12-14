@@ -1,9 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { obtenerAcademy } from "../academy";
-import { ESTADOS_INSCRIPCION, NIVELES, textoDias, type EstadoInscripcion, type Inscripcion } from "../academy-opciones";
+import { CURSOS, ESTADOS_INSCRIPCION, NIVELES, textoDias, type EstadoInscripcion, type Inscripcion } from "../academy-opciones";
 import { avisarFamiliaConfirmada, avisarInscripcion, avisarMentorAsignado } from "../avisos-academy";
 import { respaldarAcademy } from "../google";
 import type { Estado } from "../tipos";
@@ -21,8 +22,12 @@ function listo() {
 }
 
 function datosGrupo(fd: FormData) {
-  const nivel = texto(fd, "nivel", 20) || null;
+  const taller = texto(fd, "tipo", 10) === "taller";
+  const nivel = taller ? null : texto(fd, "nivel", 20) || null;
   const d = {
+    tipo: taller ? "taller" : "modular",
+    cursos: taller ? CURSOS.filter((c) => fd.getAll("cursos").map(String).includes(c)) : [],
+    para_todos: taller && fd.get("para_todos") === "on",
     programa: texto(fd, "programa", 120) || "ASTRA Academy",
     colegio: texto(fd, "colegio", 120),
     nivel,
@@ -35,15 +40,35 @@ function datosGrupo(fd: FormData) {
     edad_max: numero(fd, "edad_max"),
     cupo: numero(fd, "cupo"),
     inicio: texto(fd, "inicio", 10) || null,
-    mentor_id: texto(fd, "mentor_id", 40) || null,
     abierto: fd.get("abierto") === "on",
   };
-  if (d.colegio.length < 2) return { error: "Escribe el colegio del grupo." } as const;
-  if (!nivel || !NIVELES.some((n) => n.clave === nivel)) return { error: "Elige los cursos del grupo (ej.: 3° y 4° de primaria)." } as const;
+  // Mentores: el primero es el principal (mentor_id); los demás van a ac_grupo_mentores.
+  const mentores = [...new Set(fd.getAll("mentor_ids").map((m) => String(m).trim()).filter((m) => /^[0-9a-f-]{36}$/i.test(m)))].slice(0, 5);
+  if (d.colegio.length < 2) return { error: taller ? "Escribe el colegio o lugar del taller." : "Escribe el colegio del grupo." } as const;
+  if (taller && !d.cursos.length) return { error: "Elige los cursos que acepta el taller (uno o varios)." } as const;
+  if (!taller && (!nivel || !NIVELES.some((n) => n.clave === nivel))) return { error: "Elige los cursos del grupo (ej.: 3° y 4° de primaria)." } as const;
   if (!d.dias) return { error: "Elige al menos un día de clase." } as const;
   if ([d.edad_min, d.edad_max, d.cupo].some((n) => Number.isNaN(n))) return { error: "Revisa las edades y el cupo: deben ser números." } as const;
+  if (taller && (d.edad_min == null || d.edad_max == null)) return { error: "Escribe las edades del taller (desde y hasta)." } as const;
   if (d.edad_min != null && d.edad_max != null && d.edad_min > d.edad_max) return { error: "La edad mínima no puede ser mayor que la máxima." } as const;
-  return { d } as const;
+  return { d: { ...d, mentor_id: mentores[0] ?? null }, mentores } as const;
+}
+
+type Supabase = Awaited<ReturnType<typeof obtenerAcademy>>["supabase"];
+
+/** Deja en ac_grupo_mentores a los mentores que no son el principal. Devuelve los que se sumaron. */
+async function guardarMentores(supabase: Supabase, grupoId: string, mentores: string[]) {
+  const otros = mentores.slice(1);
+  const { data: antes } = await supabase.from("ac_grupo_mentores").select("perfil_id").eq("grupo_id", grupoId);
+  const habia = (antes ?? []).map((x) => x.perfil_id as string);
+  const quitar = habia.filter((p) => !otros.includes(p));
+  const poner = otros.filter((p) => !habia.includes(p));
+  if (quitar.length) await supabase.from("ac_grupo_mentores").delete().eq("grupo_id", grupoId).in("perfil_id", quitar);
+  if (poner.length) {
+    const { error } = await supabase.from("ac_grupo_mentores").insert(poner.map((perfil_id) => ({ grupo_id: grupoId, perfil_id })));
+    if (error) return { error: "El grupo se guardó, pero no se pudieron sumar los demás mentores." };
+  }
+  return { nuevos: poner };
 }
 
 export async function crearGrupo(_: Estado, fd: FormData): Promise<Estado> {
@@ -51,14 +76,19 @@ export async function crearGrupo(_: Estado, fd: FormData): Promise<Estado> {
   if (!jefe) return { error: "Solo el jefe de Academy crea grupos." };
   const r = datosGrupo(fd);
   if ("error" in r) return { error: r.error };
-  const { data: nuevo, error } = await supabase.from("ac_grupos").insert(r.d).select("id").single();
+  const { data: nuevo, error } = await supabase.from("ac_grupos").insert({ ...r.d, creado_por: perfil.id }).select("id").single();
   if (error || !nuevo) return { error: "No se pudo crear el grupo." };
-  // Quienes esperaban un grupo de ese programa se ubican solos.
+  const m = await guardarMentores(supabase, nuevo.id, r.mentores);
+  // Quienes esperaban un grupo así se ubican solos.
   const { data: n } = await supabase.rpc("ac_ubicar_pendientes");
-  // El mentor recibe por correo los datos del grupo (con los estudiantes que se acaban de ubicar).
-  if (r.d.mentor_id) after(() => avisarMentorAsignado(nuevo.id, perfil.id));
+  // Cada mentor recibe por correo los datos del grupo (con los estudiantes que se acaban de ubicar).
+  if (r.mentores.length) after(() => avisarMentorAsignado(nuevo.id, r.mentores, perfil.id));
   listo();
-  return { ok: n ? `Grupo creado. Se ubicaron ${n} inscripciones que estaban en espera.` : "Grupo creado." };
+  // Al duplicar un grupo, se va directo al grupo nuevo.
+  if (fd.get("ir_al_grupo") === "1") redirect(`/academy/grupos/${nuevo.id}`);
+  if (m.error) return { error: m.error };
+  const que = r.d.tipo === "taller" ? "Taller creado" : "Grupo creado";
+  return { ok: n ? `${que}. Se ubicaron ${n} inscripciones que estaban en espera.` : `${que}.` };
 }
 
 export async function editarGrupo(id: string, _: Estado, fd: FormData): Promise<Estado> {
@@ -67,11 +97,14 @@ export async function editarGrupo(id: string, _: Estado, fd: FormData): Promise<
   const r = datosGrupo(fd);
   if ("error" in r) return { error: r.error };
   const { data: antes } = await supabase.from("ac_grupos").select("mentor_id").eq("id", id).maybeSingle();
-  const { error } = await supabase.from("ac_grupos").update(r.d).eq("id", id);
-  if (error) return { error: "No se pudo guardar el grupo." };
-  // Mentor nuevo: le llega un correo con los datos del grupo.
-  if (r.d.mentor_id && r.d.mentor_id !== antes?.mentor_id) after(() => avisarMentorAsignado(id, perfil.id));
+  const { data: guardado, error } = await supabase.from("ac_grupos").update(r.d).eq("id", id).select("id");
+  if (error || !guardado?.length) return { error: "No se pudo guardar el grupo." };
+  const m = await guardarMentores(supabase, id, r.mentores);
+  // Mentores nuevos (el principal o los demás): les llega un correo con los datos del grupo.
+  const nuevos = [...(r.d.mentor_id && r.d.mentor_id !== antes?.mentor_id ? [r.d.mentor_id] : []), ...(m.nuevos ?? [])];
+  if (nuevos.length) after(() => avisarMentorAsignado(id, nuevos, perfil.id));
   listo();
+  if (m.error) return { error: m.error };
   return { ok: "Grupo guardado." };
 }
 
@@ -91,7 +124,10 @@ export async function moverInscripcion(id: string, _: Estado, fd: FormData): Pro
   if (!jefe) return { error: "Solo el jefe de Academy cambia de grupo." };
   const grupo = texto(fd, "grupo_id", 40) || null;
   const { data: antes } = await supabase.from("ac_inscripciones").select("grupo_id").eq("id", id).maybeSingle();
-  const { data: ahora, error } = await supabase.from("ac_inscripciones").update({ grupo_id: grupo }).eq("id", id).select("*").single();
+  // Si pasa a un grupo del otro tipo (de curso modular a taller o al revés), lo que pidió cambia con él.
+  const { data: destino } = grupo ? await supabase.from("ac_grupos").select("tipo").eq("id", grupo).maybeSingle() : { data: null };
+  const cambios = destino ? { grupo_id: grupo, oferta: destino.tipo as string } : { grupo_id: grupo };
+  const { data: ahora, error } = await supabase.from("ac_inscripciones").update(cambios).eq("id", id).select("*").single();
   if (error || !ahora) return { error: "No se pudo cambiar el grupo." };
   // El mentor del grupo nuevo se entera de que tiene un estudiante más.
   if (grupo && grupo !== antes?.grupo_id) after(() => avisarInscripcion(ahora as Inscripcion, [], true, perfil.id));

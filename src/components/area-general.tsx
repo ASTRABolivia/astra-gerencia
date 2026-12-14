@@ -112,7 +112,7 @@ export async function ContenidoArea({
                         className={`block h-full rounded-2xl p-4 ring-1 transition ${activa ? "bg-noche text-white ring-noche" : "bg-white ring-linea hover:ring-noche"}`}
                       >
                         <p className={`text-[11px] font-bold uppercase tracking-wide ${activa ? "text-dorado" : "text-rojo"}`}>
-                          {textoTipoIniciativa(i.tipo)}{i.estado === "terminada" && " · terminada"}
+                          {textoTipoIniciativa(i.tipo)}{i.evento_id && " · evento"}{i.estado === "terminada" && " · terminada"}
                         </p>
                         <p className={`mt-1 font-semibold leading-snug ${activa ? "text-white" : "text-noche"}`}>{i.nombre}</p>
                         {(i.fecha_inicio || i.fecha_fin) && (
@@ -137,6 +137,11 @@ export async function ContenidoArea({
             </Seccion>
             {elegida && (
               <span className="flex items-center gap-3">
+                {area.clave === "academy" && elegida.tipo === "taller" && (
+                  <Link href={`/academy/talleres?taller=${elegida.id}#t-${elegida.id}`} className="text-xs font-semibold text-[#9a5a12] hover:underline">
+                    Grupos del taller →
+                  </Link>
+                )}
                 {jefe && (
                   <Link href={`/tareas/nueva?area=${area.id}&iniciativa=${elegida.id}`} className="text-xs font-semibold text-rojo hover:underline">
                     + Tarea para “{elegida.nombre}”

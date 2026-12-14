@@ -1,13 +1,13 @@
 import "server-only";
 import nodemailer from "nodemailer";
-import { edad, nombreNivel, textoGrupo, tituloGrupo, type Grupo, type Inscripcion } from "./academy-opciones";
+import { SELECT_GRUPO, cursosDe, edad, mentoresDe, nombreTipo, textoGrupo, tituloGrupo, type Grupo, type Inscripcion } from "./academy-opciones";
 import { enviar } from "./correo";
 import { fecha, nombreDe } from "./formato";
 import { crearClienteAdmin } from "./supabase/server";
 
 /*
  * Correos de Academy:
- *  · Inscripción nueva → al jefe de Academy (o a los admins si no hay) y al mentor del grupo.
+ *  · Inscripción nueva → al jefe de Academy (o a los admins si no hay) y a los mentores del grupo.
  *  · Estudiante confirmado → a la mamá, papá o tutor, con todos sus datos y los de la clase.
  *  · Mentor asignado a un grupo → al mentor, con el horario, el lugar, los estudiantes y sus cuidados de salud.
  * Nunca lanzan errores: si un correo falla, lo que se estaba guardando sigue igual.
@@ -15,7 +15,8 @@ import { crearClienteAdmin } from "./supabase/server";
 
 type Persona = { id: string; email: string; nombre: string };
 type GrupoConMentor = Grupo & { mentor: Persona | null };
-const SELECT_GRUPO_AVISO = "*, mentor:perfiles!ac_grupos_mentor_id_fkey(id, nombre, email)";
+const SELECT_GRUPO_AVISO = SELECT_GRUPO;
+const nombresMentores = (g: GrupoConMentor) => mentoresDe(g).map(nombreDe).join(", ");
 
 const sinSalud = (s: string) => !s.trim() || /^(ning[uú]n[oa]?|nada|no|n\/a|-)\.?$/i.test(s.trim());
 
@@ -37,11 +38,12 @@ async function jefesAcademy(): Promise<Persona[]> {
 
 function filasGrupo(g: GrupoConMentor | null): [string, string][] {
   if (!g) return [["Grupo", "Por ubicar (no hay grupo con cupo para su colegio y curso)"]];
+  if (g.tipo === "taller") return [["Taller", tituloGrupo(g)], ["Horario", textoGrupo(g)], ...(g.inicio ? ([["Empieza", fecha(g.inicio)]] as [string, string][]) : []), ["Mentores", mentoresDe(g).length ? nombresMentores(g) : "Sin asignar"]];
   return [
     ["Grupo", tituloGrupo(g)],
     ["Horario", textoGrupo(g)],
     ...(g.inicio ? ([["Empieza", fecha(g.inicio)]] as [string, string][]) : []),
-    ["Mentor", g.mentor ? nombreDe(g.mentor) : "Sin asignar"],
+    ["Mentor", mentoresDe(g).length ? nombresMentores(g) : "Sin asignar"],
   ];
 }
 
@@ -79,12 +81,13 @@ export async function avisarInscripcion(i: Inscripcion, jefes?: Persona[], soloM
     const grupo = g as unknown as GrupoConMentor | null;
     const destinatarios = new Map<string, Persona>();
     if (!soloMentor) for (const j of jefes ?? (await jefesAcademy())) destinatarios.set(j.email, j);
-    if (grupo?.mentor?.email && grupo.mentor.id !== quienMueve) destinatarios.set(grupo.mentor.email, grupo.mentor);
+    const mentores = grupo ? mentoresDe(grupo) : [];
+    for (const m of mentores) if (m.email && m.id !== quienMueve) destinatarios.set(m.email, m);
     if (!destinatarios.size) return;
     const anios = edad(i.est_fecha_nacimiento);
     const estudiante = `${i.est_nombres} ${i.est_apellidos}`;
     for (const p of destinatarios.values()) {
-      const esMentor = grupo?.mentor?.id === p.id;
+      const esMentor = mentores.some((m) => m.id === p.id);
       await enviar({
         para: p.email,
         nombre: nombreDe(p),
@@ -98,6 +101,7 @@ export async function avisarInscripcion(i: Inscripcion, jefes?: Persona[], soloM
             : "Llegó **una inscripción nueva** que todavía **no tiene grupo**.",
         titulo: estudiante,
         filas: [
+          ["Quiere", nombreTipo(i.oferta)],
           ["Colegio y curso", `${i.est_colegio} · ${i.est_curso}`],
           ...(anios != null ? ([["Edad", `${anios} años`]] as [string, string][]) : []),
           ...filasGrupo(grupo),
@@ -142,13 +146,15 @@ export async function avisarFamiliaConfirmada(inscripcionId: string) {
     const saludo = i.es_adulto ? i.est_nombres : i.tut_nombre.split(/\s+/)[0] || i.tut_nombre;
     const estudiante = `${i.est_nombres} ${i.est_apellidos}`;
     const clase: [string, string][] = [
+      ["Clase", grupo.tipo === "taller" ? `Taller${grupo.programa && grupo.programa !== "ASTRA Academy" ? `: ${grupo.programa}` : ""}` : "Curso modular"],
+      ...(grupo.nombre ? ([["Grupo", grupo.nombre]] as [string, string][]) : []),
       ["Lugar", grupo.colegio || grupo.programa],
-      ...(grupo.nivel ? ([["Cursos del grupo", nombreNivel(grupo.nivel)]] as [string, string][]) : []),
+      ...(cursosDe(grupo) ? ([["Cursos del grupo", cursosDe(grupo)]] as [string, string][]) : []),
       ["Días", grupo.dias || "Por confirmar"],
       ["Horario", grupo.horario || "Por confirmar"],
       ...(grupo.sede ? ([["Sede o aula", grupo.sede]] as [string, string][]) : []),
       ...(grupo.inicio ? ([["Primera clase", fecha(grupo.inicio)]] as [string, string][]) : []),
-      ["Mentor(a)", grupo.mentor ? nombreDe(grupo.mentor) : "Te lo confirmaremos pronto"],
+      [mentoresDe(grupo).length > 1 ? "Mentores" : "Mentor(a)", mentoresDe(grupo).length ? nombresMentores(grupo) : "Te lo confirmaremos pronto"],
     ];
     const datosEstudiante: [string, string][] = [
       ["Nombre", estudiante],
@@ -215,7 +221,8 @@ export async function avisarFamiliaConfirmada(inscripcionId: string) {
 // 3. Mentor asignado a un grupo
 // ---------------------------------------------------------------------------
 
-export async function avisarMentorAsignado(grupoId: string, quienAsigna?: string) {
+/** Correo a los mentores que se acaban de asignar a un grupo (no a quien hizo el cambio). */
+export async function avisarMentorAsignado(grupoId: string, para: string[], quienAsigna?: string) {
   try {
     const admin = crearClienteAdmin();
     const [{ data: g }, { data: alumnos }] = await Promise.all([
@@ -223,14 +230,17 @@ export async function avisarMentorAsignado(grupoId: string, quienAsigna?: string
       admin.from("ac_inscripciones").select("est_nombres, est_apellidos, salud, estado").eq("grupo_id", grupoId).in("estado", ["asignada", "confirmada"]).order("est_apellidos"),
     ]);
     const grupo = g as unknown as GrupoConMentor | null;
-    if (!grupo?.mentor?.email || grupo.mentor.id === quienAsigna) return;
+    if (!grupo) return;
+    const destinatarios = mentoresDe(grupo).filter((m) => para.includes(m.id) && m.id !== quienAsigna && m.email);
+    if (!destinatarios.length) return;
     const lista = (alumnos ?? []) as { est_nombres: string; est_apellidos: string; salud: string; estado: string }[];
     const cuidados = lista.filter((a) => !sinSalud(a.salud));
-    await enviar({
-      para: grupo.mentor.email,
-      nombre: nombreDe(grupo.mentor),
+    const otros = (yo: Persona) => mentoresDe(grupo).filter((m) => m.id !== yo.id).map(nombreDe);
+    for (const mentor of destinatarios) await enviar({
+      para: mentor.email,
+      nombre: nombreDe(mentor),
       asunto: `Eres mentor(a) de ${tituloGrupo(grupo)} en ASTRA Academy`,
-      intro: "Te asignaron **un grupo de ASTRA Academy**. Aquí están sus detalles.",
+      intro: grupo.tipo === "taller" ? "Te asignaron **un taller de ASTRA Academy**. Aquí están sus detalles." : "Te asignaron **un grupo de ASTRA Academy**. Aquí están sus detalles.",
       titulo: tituloGrupo(grupo),
       descripcion: cuidados.length
         ? `Alergias o cuidados de salud:\n${cuidados.map((a) => `• ${a.est_nombres} ${a.est_apellidos}: ${a.salud}`).join("\n")}`
@@ -239,12 +249,15 @@ export async function avisarMentorAsignado(grupoId: string, quienAsigna?: string
           : null,
       filas: [
         ["Lugar", grupo.colegio || grupo.programa],
+        ...(cursosDe(grupo) ? ([["Cursos", cursosDe(grupo)]] as [string, string][]) : []),
+        ...(grupo.edad_min != null || grupo.edad_max != null ? ([["Edades", `${grupo.edad_min ?? "…"} a ${grupo.edad_max ?? "…"} años`]] as [string, string][]) : []),
         ["Días", grupo.dias || "Por definir"],
         ["Horario", grupo.horario || "Por definir"],
         ...(grupo.sede ? ([["Sede o aula", grupo.sede]] as [string, string][]) : []),
         ...(grupo.inicio ? ([["Empieza", fecha(grupo.inicio)]] as [string, string][]) : []),
         ["Estudiantes", `${lista.length}${grupo.cupo != null ? ` de ${grupo.cupo}` : ""} (${lista.filter((a) => a.estado === "confirmada").length} confirmados)`],
         ["Con alergias o cuidados", cuidados.length ? `${cuidados.length}` : "Ninguno"],
+        ...(otros(mentor).length ? ([["Otros mentores", otros(mentor).join(", ")]] as [string, string][]) : []),
       ],
       boton: { texto: "Ver mi grupo", ruta: `/academy/grupos/${grupo.id}` },
     });

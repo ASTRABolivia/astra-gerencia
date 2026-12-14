@@ -5,14 +5,15 @@ import { Boton, BotonAccion, Formulario } from "@/components/formulario";
 import { Seccion, Tarjeta } from "@/components/ui";
 import { obtenerAcademy } from "@/lib/academy";
 import { crearGrupo, ubicarPendientes } from "@/lib/acciones/academy";
-import { NIVELES, SELECT_GRUPO, edad, enlaceWhatsapp, rutaColegio, type Grupo, type Inscripcion } from "@/lib/academy-opciones";
+import { NIVELES, SELECT_GRUPO, edad, enlaceWhatsapp, mentoresDe, rutaColegio, type Grupo, type Inscripcion } from "@/lib/academy-opciones";
 import { avisarInscripcionesNuevas } from "@/lib/avisos-academy";
 import { estadoGoogle, respaldarAcademy } from "@/lib/google";
 import { URL_NEXUS } from "@/lib/nexus-opciones";
 
 /**
- * Academy → Colegios y grupos. Cada colegio es como un proyecto: al entrar se ven sus grupos (cursos),
- * y en cada grupo la lista de estudiantes con su perfil y notas. Abajo, quienes esperan un grupo.
+ * Academy → Cursos modulares. Cada colegio es como un proyecto: al entrar se ven sus cursos modulares y sus talleres,
+ * y en cada grupo la lista de estudiantes con su perfil y notas. Abajo, quienes esperan un curso modular.
+ * Los talleres tienen su propia pestaña (/academy/talleres). Un mentor de fuera del área ve aquí todos sus grupos.
  */
 export default async function ColegiosAcademy() {
   const { supabase, academy, delArea, jefe } = await obtenerAcademy();
@@ -20,15 +21,18 @@ export default async function ColegiosAcademy() {
     supabase.from("ac_grupos").select(SELECT_GRUPO).order("colegio").order("nivel"),
     supabase.from("ac_inscripciones").select("grupo_id").not("grupo_id", "is", null).in("estado", ["asignada", "confirmada"]),
     delArea
-      ? supabase.from("ac_inscripciones").select("*").eq("modalidad", "presencial").in("estado", ["nueva", "espera"]).order("creado_en")
+      ? supabase.from("ac_inscripciones").select("*").eq("modalidad", "presencial").eq("oferta", "modular").in("estado", ["nueva", "espera"]).order("creado_en")
       : Promise.resolve({ data: [] }),
     jefe ? supabase.from("perfiles").select("id, nombre, email").eq("activo", true).order("nombre") : Promise.resolve({ data: [] }),
     jefe
-      ? supabase.from("iniciativas").select("id, nombre").eq("area_id", academy.id).in("tipo", ["taller", "curso"]).eq("estado", "activa").order("nombre")
+      ? supabase.from("iniciativas").select("id, nombre, tipo").eq("area_id", academy.id).in("tipo", ["taller", "curso"]).eq("estado", "activa").order("nombre")
       : Promise.resolve({ data: [] }),
     delArea ? estadoGoogle() : Promise.resolve(null),
   ]);
-  const grupos = (gruposData ?? []) as unknown as Grupo[];
+  const todos = (gruposData ?? []) as unknown as Grupo[];
+  // El área ve aquí los cursos modulares (los talleres, en su pestaña); un mentor de fuera del área, todos sus grupos.
+  const grupos = delArea ? todos.filter((g) => g.tipo !== "taller") : todos;
+  const talleresDe = (colegio: string) => todos.filter((g) => g.tipo === "taller" && (g.colegio.trim() || "Sin colegio") === colegio).length;
   const enGrupo = new Map<string, number>();
   for (const x of (inscritosData ?? []) as { grupo_id: string }[]) enGrupo.set(x.grupo_id, (enGrupo.get(x.grupo_id) ?? 0) + 1);
   const porUbicar = (porUbicarData ?? []) as Inscripcion[];
@@ -50,7 +54,7 @@ export default async function ColegiosAcademy() {
           {(
             [
               [colegios.size, "Colegios"],
-              [grupos.length, "Grupos"],
+              [grupos.length, "Cursos modulares"],
               [totalEstudiantes, "Estudiantes en grupos"],
               [porUbicar.length, "Por ubicar en un grupo"],
             ] as const
@@ -83,13 +87,14 @@ export default async function ColegiosAcademy() {
             </div>
             {colegios.size === 0 ? (
               <Tarjeta className="text-center text-sm text-gris">
-                {jefe ? "Todavía no hay grupos. Crea el primero en el panel de la derecha: su colegio aparecerá aquí y en el formulario." : "Todavía no hay grupos."}
+                {jefe ? "Todavía no hay cursos modulares. Crea el primero en el panel de la derecha: su colegio aparecerá aquí y en el formulario." : "Todavía no hay grupos."}
               </Tarjeta>
             ) : (
               <ul className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
                 {[...colegios].map(([colegio, gs]) => {
                   const estudiantes = gs.reduce((a, g) => a + (enGrupo.get(g.id) ?? 0), 0);
-                  const mentoresColegio = [...new Set(gs.map((g) => g.mentor?.nombre || g.mentor?.email).filter(Boolean))];
+                  const mentoresColegio = [...new Set(gs.flatMap((g) => mentoresDe(g).map((m) => m.nombre || m.email)))];
+                  const talleres = talleresDe(colegio);
                   const niveles = gs.map((g) => g.nivel).filter(Boolean) as string[];
                   return (
                     <li key={colegio}>
@@ -100,7 +105,9 @@ export default async function ColegiosAcademy() {
                         <p className="text-[11px] font-bold uppercase tracking-wide text-[#2f8a76]">Colegio</p>
                         <p className="mt-1 text-lg font-bold leading-snug text-noche">{colegio}</p>
                         <p className="mt-2 text-sm text-gris">
-                          {gs.length} {gs.length === 1 ? "grupo" : "grupos"} · {estudiantes} {estudiantes === 1 ? "estudiante" : "estudiantes"}
+                          {gs.length} {delArea ? (gs.length === 1 ? "curso modular" : "cursos modulares") : gs.length === 1 ? "grupo" : "grupos"} · {estudiantes}{" "}
+                          {estudiantes === 1 ? "estudiante" : "estudiantes"}
+                          {delArea && talleres > 0 && ` · ${talleres} ${talleres === 1 ? "taller" : "talleres"}`}
                         </p>
                         {niveles.length > 0 && (
                           <div className="mt-3 flex flex-wrap gap-1.5">
@@ -125,7 +132,7 @@ export default async function ColegiosAcademy() {
           {delArea && (
             <section>
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <Seccion>Por ubicar en un grupo ({porUbicar.length})</Seccion>
+                <Seccion>Por ubicar en un curso modular ({porUbicar.length})</Seccion>
                 {jefe && porUbicar.length > 0 && (
                   <BotonAccion accion={ubicarPendientes} variante="secundario">
                     Ubicar a quienes esperan
@@ -133,7 +140,7 @@ export default async function ColegiosAcademy() {
                 )}
               </div>
               {porUbicar.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-center text-sm text-gris">Todos los inscritos tienen grupo.</p>
+                <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-center text-sm text-gris">Todos los inscritos a cursos modulares tienen grupo.</p>
               ) : (
                 <ul className="divide-y divide-linea overflow-hidden rounded-2xl bg-white ring-1 ring-linea">
                   {porUbicar.map((i) => {
@@ -168,15 +175,16 @@ export default async function ColegiosAcademy() {
 
         {jefe && (
           <Tarjeta className="h-fit">
-            <h2 className="titulo-astra mb-1 text-sm tracking-wide">Nuevo grupo</h2>
-            <p className="mb-4 text-xs text-gris">Un grupo es un curso de un colegio (por ejemplo, 3° y 4° de primaria) con su horario y su mentor.</p>
+            <h2 className="titulo-astra mb-1 text-sm tracking-wide">Nuevo curso modular</h2>
+            <p className="mb-4 text-xs text-gris">Un curso modular es un grupo de un colegio (por ejemplo, 3° y 4° de primaria) con su horario y sus mentores. Los talleres se crean en la pestaña Talleres.</p>
             <Formulario accion={crearGrupo} className="space-y-4">
               <CamposGrupo
-                colegios={[...colegios.keys()].filter((c) => c !== "Sin colegio")}
+                tipo="modular"
+                colegios={[...new Set(todos.map((g) => g.colegio.trim()).filter(Boolean))]}
                 mentores={(mentores ?? []) as { id: string; nombre: string; email: string }[]}
-                iniciativas={(iniciativas ?? []) as { id: string; nombre: string }[]}
+                iniciativas={(iniciativas ?? []) as { id: string; nombre: string; tipo: string }[]}
               />
-              <Boton className="w-full">Crear grupo</Boton>
+              <Boton className="w-full">Crear curso modular</Boton>
             </Formulario>
           </Tarjeta>
         )}
