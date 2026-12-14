@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { avisarSolicitudNueva, avisarSolicitudRevisada } from "../correo";
 import {
   FACTURAS,
+  bs,
   METODOS,
   TIPOS_SOLICITUD,
   categoriasDe,
@@ -15,6 +16,7 @@ import {
   type Caja,
 } from "../finanzas";
 import { estaEnArea, nombreDe } from "../formato";
+import { leerMonto } from "../numeros";
 import { obtenerSesion } from "../sesion";
 import { crearClienteAdmin } from "../supabase/server";
 import type { Estado } from "../tipos";
@@ -32,12 +34,7 @@ const ID = /^[0-9a-f-]{36}$/i;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
 /** "1.234,50", "1234.5" o "1234,5" → 1234.5 */
-function monto(fd: FormData, k: string): number {
-  let t = texto(fd, k).replace(/\s|bs/gi, "");
-  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
-  const n = Number(t);
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
-}
+const monto = (fd: FormData, k: string): number => leerMonto(texto(fd, k));
 
 type Cliente = Awaited<ReturnType<typeof obtenerSesion>>["supabase"];
 
@@ -132,6 +129,32 @@ export async function borrarMovimiento(id: string): Promise<Estado> {
   if (!data?.length) return { error: "Solo el jefe de Finanzas puede borrar movimientos." };
   refrescar();
   return {};
+}
+
+/** Corrige un giro interno: cambia monto, fecha, motivo y método en sus dos lados a la vez. */
+export async function editarGiro(id: string, _: Estado, fd: FormData): Promise<Estado> {
+  const { supabase } = await obtenerFinanzas();
+  const { data: m } = await supabase.from("fin_movimientos").select("giro_id").eq("id", id).maybeSingle();
+  if (!m?.giro_id) return { error: "Giro no encontrado." };
+  const { data: lados } = await supabase.from("fin_movimientos").select("id, caja, tipo").eq("giro_id", m.giro_id);
+  const sale = lados?.find((l) => l.tipo === "gasto");
+  const entra = lados?.find((l) => l.tipo === "ingreso");
+  if (!sale || !entra) return { error: "A este giro le falta uno de sus lados. Bórralo y regístralo de nuevo." };
+  const nuevoMonto = monto(fd, "monto");
+  const fecha = texto(fd, "fecha");
+  const motivo = (texto(fd, "concepto") || "Giro interno").slice(0, 120);
+  const metodo = texto(fd, "metodo") || "transferencia";
+  if (!(nuevoMonto > 0)) return { error: "Escribe el monto del giro (en Bs)." };
+  if (!FECHA.test(fecha)) return { error: "Pon la fecha del giro." };
+  if (!valido(METODOS, metodo)) return { error: "Elige cómo se hizo el giro." };
+  const comun = { monto: nuevoMonto, fecha, metodo };
+  const [r1, r2] = await Promise.all([
+    supabase.from("fin_movimientos").update({ ...comun, concepto: `Giro a ${entidad(entra.caja).texto}: ${motivo}`.slice(0, 160) }).eq("id", sale.id).select("id"),
+    supabase.from("fin_movimientos").update({ ...comun, concepto: `Giro desde ${entidad(sale.caja).texto}: ${motivo}`.slice(0, 160) }).eq("id", entra.id).select("id"),
+  ]);
+  if (r1.error || r2.error || !r1.data?.length || !r2.data?.length) return { error: "No se pudo guardar el giro." };
+  refrescar();
+  return { ok: `Giro corregido: ${entidad(sale.caja).texto} → ${entidad(entra.caja).texto}, ${bs(nuevoMonto)}.` };
 }
 
 /** Giro interno: pasa dinero de una entidad a otra (gasto en una, ingreso en la otra). */

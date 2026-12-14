@@ -5,8 +5,8 @@ import { SelectorEnlaces, Segmentos } from "@/components/finanzas/filtros";
 import { FormularioGiro } from "@/components/finanzas/giro";
 import { Cifra, Pildora, SeccionFin } from "@/components/finanzas/ui";
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
-import { Tarjeta } from "@/components/ui";
-import { borrarMovimiento, editarMovimiento, registrarMovimiento } from "@/lib/acciones/finanzas";
+import { Tarjeta, campo, etiqueta } from "@/components/ui";
+import { borrarMovimiento, editarMovimiento, editarGiro, registrarMovimiento } from "@/lib/acciones/finanzas";
 import {
   FACTURAS,
   METODOS,
@@ -149,14 +149,42 @@ export default async function MovimientosPage({
                     </p>
                   </div>
                   {esGiro(m) ? (
-                    jefe && (
-                      <div className="mt-2 flex items-center gap-3 text-xs text-gris">
-                        <span>Registró {nombreDe(m.autor)}</span>
-                        <BotonConfirmar accion={borrarMovimiento.bind(null, m.id)} pregunta="¿Borrar este giro? Se borran sus dos lados (el gasto y el ingreso)." variante="secundario">
-                          Borrar giro
-                        </BotonConfirmar>
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-xs font-medium text-gris hover:text-noche">
+                        Corregir giro · registró {nombreDe(m.autor)}
+                      </summary>
+                      <div className="mt-3 rounded-xl bg-fondo p-4">
+                        <p className="mb-3 text-xs text-gris">Se corrige en las dos entidades a la vez (el gasto de la que da y el ingreso de la que recibe).</p>
+                        <Formulario accion={editarGiro.bind(null, m.id)} className="grid gap-3 sm:grid-cols-2">
+                          <label className={etiqueta}>
+                            Monto (Bs)
+                            <input name="monto" required inputMode="decimal" defaultValue={String(m.monto).replace(".", ",")} className={campo} />
+                          </label>
+                          <label className={etiqueta}>
+                            Fecha
+                            <input name="fecha" type="date" required defaultValue={m.fecha} className={campo} />
+                          </label>
+                          <label className={`${etiqueta} sm:col-span-2`}>
+                            Motivo
+                            <input name="concepto" required maxLength={120} defaultValue={m.concepto.replace(/^Giro (a|desde) [^:]+:\s*/, "")} className={campo} />
+                          </label>
+                          <label className={etiqueta}>
+                            Método
+                            <select name="metodo" defaultValue={m.metodo} className={campo}>
+                              {METODOS.map((x) => <option key={x.valor} value={x.valor}>{x.texto}</option>)}
+                            </select>
+                          </label>
+                          <div className="flex items-end"><Boton variante="secundario" className="text-xs">Guardar giro</Boton></div>
+                        </Formulario>
+                        {jefe && (
+                          <div className="mt-3 border-t border-linea pt-3">
+                            <BotonConfirmar accion={borrarMovimiento.bind(null, m.id)} pregunta="¿Borrar este giro? Se borran sus dos lados (el gasto y el ingreso)." variante="secundario">
+                              Borrar giro
+                            </BotonConfirmar>
+                          </div>
+                        )}
                       </div>
-                    )
+                    </details>
                   ) : (
                     <details className="mt-2">
                       <summary className="cursor-pointer text-xs font-medium text-gris hover:text-noche">

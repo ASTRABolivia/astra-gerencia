@@ -53,7 +53,9 @@ export default async function FinanzasGeneral() {
 
   const resumen = ENTIDADES.map((e) => {
     const propios = movs.filter((m) => m.caja === e.valor);
-    const delMes = sinGiros(propios.filter((m) => m.fecha >= `${mes}-01` && m.fecha < finDeMes(mes)));
+    const todoElMes = propios.filter((m) => m.fecha >= `${mes}-01` && m.fecha < finDeMes(mes));
+    const delMes = sinGiros(todoElMes);
+    const girosMes = todoElMes.filter(esGiro);
     const saldo = suma(propios.filter((m) => m.tipo === "ingreso")) - suma(propios.filter((m) => m.tipo === "gasto"));
     const impuestos = impuestosPorPagar(pendientes.filter((p) => p.caja === e.valor));
     return {
@@ -63,6 +65,8 @@ export default async function FinanzasGeneral() {
       disponible: saldo - impuestos,
       ingresos: suma(delMes.filter((m) => m.tipo === "ingreso")),
       gastos: suma(delMes.filter((m) => m.tipo === "gasto")),
+      girosRecibidos: suma(girosMes.filter((m) => m.tipo === "ingreso")),
+      girosEnviados: suma(girosMes.filter((m) => m.tipo === "gasto")),
       porRevisar: solicitudes.filter((s) => s.caja === e.valor && s.estado === "pendiente").length,
       pendientes: pendientes.filter((p) => p.caja === e.valor).length,
     };
@@ -130,6 +134,14 @@ export default async function FinanzasGeneral() {
                 <p className="mt-0.5 font-bold tabular-nums text-rojo">{bs(r.gastos)}</p>
               </div>
             </div>
+            {(r.girosRecibidos > 0 || r.girosEnviados > 0) && (
+              <p className="mt-2 text-xs text-gris">
+                Giros del mes:
+                {r.girosRecibidos > 0 && <span className="font-semibold text-emerald-700"> + {bs(r.girosRecibidos)} recibidos</span>}
+                {r.girosRecibidos > 0 && r.girosEnviados > 0 && " ·"}
+                {r.girosEnviados > 0 && <span className="font-semibold text-rojo"> − {bs(r.girosEnviados)} enviados</span>}
+              </p>
+            )}
             {(r.porRevisar > 0 || r.pendientes > 0) && (
               <p className="mt-3 flex flex-wrap gap-1.5">
                 {r.porRevisar > 0 && <Pildora clase="bg-rojo text-white">{r.porRevisar} por revisar</Pildora>}

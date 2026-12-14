@@ -62,6 +62,8 @@ const nextConfig: NextConfig = {
       ],
     };
   },
+  // La plantilla del membrete (plantillas/membrete-astra.docx) va con las descargas en Word.
+  outputFileTracingIncludes: { "**/word": ["./plantillas/**"] },
   experimental: {
     serverActions: { allowedOrigins: dominios },
   },

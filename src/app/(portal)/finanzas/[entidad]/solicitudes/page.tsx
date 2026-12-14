@@ -4,7 +4,7 @@ import { Cifra, SeccionFin } from "@/components/finanzas/ui";
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
 import { campo, etiqueta } from "@/components/ui";
 import { cancelarSolicitud, pagarSolicitud, reabrirSolicitud, revisarSolicitud } from "@/lib/acciones/finanzas";
-import { ENTIDADES, FACTURAS, METODOS, SELECT_SOLICITUD, bs, categoriasDe, entidad, entidadDeRuta, eventosParaElegir, obtenerFinanzas, suma, type Solicitud } from "@/lib/finanzas";
+import { ENTIDADES, ESTADOS_SOLICITUD, FACTURAS, METODOS, SELECT_SOLICITUD, bs, categoriasDe, entidad, entidadDeRuta, eventosParaElegir, obtenerFinanzas, suma, type Solicitud } from "@/lib/finanzas";
 import { hoy } from "@/lib/formato";
 
 /** Finanzas · Solicitudes de fondos que paga una entidad. */
@@ -34,6 +34,23 @@ export default async function SolicitudesFinanzasPage({ params }: { params: Prom
         <Cifra valor={porPagar.length} texto="Aprobadas por pagar" detalle={bs(suma(porPagar))} />
         <Cifra valor={bs(suma(cerradas.filter((s) => s.estado === "pagada")))} texto="Pagado (últimas 30)" />
       </div>
+
+      {/* Exportar a Word con el membrete de ASTRA (formulario GET: descarga directa). */}
+      <form action={`/gerencia/finanzas/${caja}/solicitudes/word`} method="get" className="mb-8 flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 ring-1 ring-linea">
+        <p className="w-full text-sm font-semibold text-noche sm:w-auto sm:self-center">Exportar a Word (con membrete)</p>
+        <label className={etiqueta}>
+          Mes <span className="font-normal text-gris">(vacío = todas)</span>
+          <input type="month" name="mes" defaultValue={dia.slice(0, 7)} className={campo} />
+        </label>
+        <label className={etiqueta}>
+          Estado
+          <select name="estado" defaultValue="" className={campo}>
+            <option value="">Todos</option>
+            {ESTADOS_SOLICITUD.map((x) => <option key={x.valor} value={x.valor}>{x.texto}</option>)}
+          </select>
+        </label>
+        <button className="rounded-full bg-noche px-5 py-2.5 text-sm font-semibold text-white hover:bg-noche/90">⬇ Descargar Word</button>
+      </form>
 
       <section className="mb-10">
         <SeccionFin>Por revisar</SeccionFin>

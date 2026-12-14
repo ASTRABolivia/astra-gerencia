@@ -29,6 +29,11 @@ export function TarjetaSolicitud({ s, mostrarSolicitante = true, children }: { s
         <span>{fecha(s.creado_en)}</span>
         {s.fecha_necesaria && <>·<span>Lo necesita para el {fecha(s.fecha_necesaria)}</span></>}
         <Pildora clase={f.clase}>{f.texto}</Pildora>
+        ·
+        {/* Descarga directa (no es una página): <a> y no Link. Ruta con basePath. */}
+        <a href={`/gerencia/solicitudes/${s.id}/word`} download className="font-semibold text-rojo hover:underline" title="Descargar en Word con el membrete de ASTRA">
+          ⬇ Word
+        </a>
       </p>
       {(s.revisor || s.comentario) && (
         <p className="mt-2 text-xs text-gris">

@@ -55,6 +55,10 @@ export default async function ResumenEntidad({
   const ingresosMes = suma(operativos.filter((m) => m.tipo === "ingreso"));
   const gastosMesLista = operativos.filter((m) => m.tipo === "gasto");
   const gastosMes = suma(gastosMesLista);
+  // Giros internos del mes: no son ingresos ni gastos "de verdad", pero sí mueven el saldo.
+  const girosMes = (delMes ?? []).filter(esGiro);
+  const girosRecibidos = suma(girosMes.filter((m) => m.tipo === "ingreso"));
+  const girosEnviados = suma(girosMes.filter((m) => m.tipo === "gasto"));
   const solicitudes = (solData ?? []) as unknown as Solicitud[];
   const porRevisar = solicitudes.filter((s) => s.estado === "pendiente");
   const porPagar = solicitudes.filter((s) => s.estado === "aprobada");
@@ -85,8 +89,18 @@ export default async function ResumenEntidad({
           texto={`Disponible en ${e.texto}`}
           detalle={impuestos > 0 ? `Impuestos por pagar − ${bs(impuestos)} · en caja ${bs(saldo)}` : `Sin impuestos por pagar · en caja ${bs(saldo)}`}
         />
-        <Cifra tono="verde" valor={bs(ingresosMes)} texto={`Ingresos · ${nombreMes(mes)}`} />
-        <Cifra tono="rojo" valor={bs(gastosMes)} texto={`Gastos · ${nombreMes(mes)}`} />
+        <Cifra
+          tono="verde"
+          valor={bs(ingresosMes)}
+          texto={`Ingresos · ${nombreMes(mes)}`}
+          detalle={girosRecibidos > 0 ? `+ ${bs(girosRecibidos)} recibidos por giros` : undefined}
+        />
+        <Cifra
+          tono="rojo"
+          valor={bs(gastosMes)}
+          texto={`Gastos · ${nombreMes(mes)}`}
+          detalle={girosEnviados > 0 ? `+ ${bs(girosEnviados)} enviados por giros` : undefined}
+        />
         <Cifra
           tono={porRevisar.length ? "alerta" : "normal"}
           valor={porRevisar.length}
