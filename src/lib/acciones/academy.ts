@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { obtenerAcademy } from "../academy";
-import { ESTADOS_INSCRIPCION, NIVELES, textoDias, type EstadoInscripcion } from "../academy-opciones";
+import { ESTADOS_INSCRIPCION, NIVELES, textoDias, type EstadoInscripcion, type Inscripcion } from "../academy-opciones";
+import { avisarFamiliaConfirmada, avisarInscripcion, avisarMentorAsignado } from "../avisos-academy";
 import { respaldarAcademy } from "../google";
 import type { Estado } from "../tipos";
 
@@ -46,25 +47,30 @@ function datosGrupo(fd: FormData) {
 }
 
 export async function crearGrupo(_: Estado, fd: FormData): Promise<Estado> {
-  const { supabase, jefe } = await obtenerAcademy();
+  const { supabase, jefe, perfil } = await obtenerAcademy();
   if (!jefe) return { error: "Solo el jefe de Academy crea grupos." };
   const r = datosGrupo(fd);
   if ("error" in r) return { error: r.error };
-  const { error } = await supabase.from("ac_grupos").insert(r.d);
-  if (error) return { error: "No se pudo crear el grupo." };
+  const { data: nuevo, error } = await supabase.from("ac_grupos").insert(r.d).select("id").single();
+  if (error || !nuevo) return { error: "No se pudo crear el grupo." };
   // Quienes esperaban un grupo de ese programa se ubican solos.
   const { data: n } = await supabase.rpc("ac_ubicar_pendientes");
+  // El mentor recibe por correo los datos del grupo (con los estudiantes que se acaban de ubicar).
+  if (r.d.mentor_id) after(() => avisarMentorAsignado(nuevo.id, perfil.id));
   listo();
   return { ok: n ? `Grupo creado. Se ubicaron ${n} inscripciones que estaban en espera.` : "Grupo creado." };
 }
 
 export async function editarGrupo(id: string, _: Estado, fd: FormData): Promise<Estado> {
-  const { supabase, jefe } = await obtenerAcademy();
+  const { supabase, jefe, perfil } = await obtenerAcademy();
   if (!jefe) return { error: "Solo el jefe de Academy cambia grupos." };
   const r = datosGrupo(fd);
   if ("error" in r) return { error: r.error };
+  const { data: antes } = await supabase.from("ac_grupos").select("mentor_id").eq("id", id).maybeSingle();
   const { error } = await supabase.from("ac_grupos").update(r.d).eq("id", id);
   if (error) return { error: "No se pudo guardar el grupo." };
+  // Mentor nuevo: le llega un correo con los datos del grupo.
+  if (r.d.mentor_id && r.d.mentor_id !== antes?.mentor_id) after(() => avisarMentorAsignado(id, perfil.id));
   listo();
   return { ok: "Grupo guardado." };
 }
@@ -81,11 +87,14 @@ export async function borrarGrupo(id: string): Promise<Estado> {
 }
 
 export async function moverInscripcion(id: string, _: Estado, fd: FormData): Promise<Estado> {
-  const { supabase, jefe } = await obtenerAcademy();
+  const { supabase, jefe, perfil } = await obtenerAcademy();
   if (!jefe) return { error: "Solo el jefe de Academy cambia de grupo." };
   const grupo = texto(fd, "grupo_id", 40) || null;
-  const { error } = await supabase.from("ac_inscripciones").update({ grupo_id: grupo }).eq("id", id);
-  if (error) return { error: "No se pudo cambiar el grupo." };
+  const { data: antes } = await supabase.from("ac_inscripciones").select("grupo_id").eq("id", id).maybeSingle();
+  const { data: ahora, error } = await supabase.from("ac_inscripciones").update({ grupo_id: grupo }).eq("id", id).select("*").single();
+  if (error || !ahora) return { error: "No se pudo cambiar el grupo." };
+  // El mentor del grupo nuevo se entera de que tiene un estudiante más.
+  if (grupo && grupo !== antes?.grupo_id) after(() => avisarInscripcion(ahora as Inscripcion, [], true, perfil.id));
   listo();
   return { ok: grupo ? "Grupo cambiado." : "Quedó sin grupo (en espera)." };
 }
@@ -94,9 +103,15 @@ export async function cambiarEstadoInscripcion(id: string, estado: EstadoInscrip
   const { supabase, jefe } = await obtenerAcademy();
   if (!jefe) return { error: "Solo el jefe de Academy confirma o da de baja." };
   if (!ESTADOS_INSCRIPCION.some((e) => e.clave === estado)) return { error: "Estado no válido." };
+  const { data: antes } = await supabase.from("ac_inscripciones").select("estado, tut_correo").eq("id", id).maybeSingle();
   const { error } = await supabase.from("ac_inscripciones").update({ estado }).eq("id", id);
   if (error) return { error: "No se pudo cambiar el estado." };
   listo();
+  // Confirmado: a la familia le llega un correo con sus datos y los de la clase.
+  if (estado === "confirmada" && antes?.estado !== "confirmada") {
+    after(() => avisarFamiliaConfirmada(id));
+    return { ok: antes?.tut_correo ? "Confirmado. Le enviamos un correo a la familia con los datos de la clase." : "Confirmado (no tiene correo registrado)." };
+  }
   return { ok: "Listo." };
 }
 
@@ -185,4 +200,30 @@ export async function editarEstudiante(id: string, _: Estado, fd: FormData): Pro
   listo();
   revalidatePath(`/academy/estudiantes/${id}`);
   return { ok: "Datos guardados." };
+}
+
+// ---------- Foto del estudiante ----------
+
+/** Guarda la foto que el navegador ya subió al bucket academy-fotos (y borra la anterior). */
+export async function guardarFoto(id: string, ruta: string): Promise<Estado> {
+  const { supabase, jefe } = await obtenerAcademy();
+  if (!jefe) return { error: "Solo el jefe de Academy cambia la foto." };
+  if (!ruta.startsWith(`${id}/`)) return { error: "Foto no válida." };
+  const { data: antes } = await supabase.from("ac_inscripciones").select("foto_path").eq("id", id).maybeSingle();
+  const { error } = await supabase.from("ac_inscripciones").update({ foto_path: ruta }).eq("id", id);
+  if (error) return { error: "No se pudo guardar la foto." };
+  if (antes?.foto_path && antes.foto_path !== ruta) await supabase.storage.from("academy-fotos").remove([antes.foto_path]);
+  revalidatePath("/academy", "layout");
+  return { ok: "Foto guardada." };
+}
+
+export async function quitarFoto(id: string): Promise<Estado> {
+  const { supabase, jefe } = await obtenerAcademy();
+  if (!jefe) return { error: "Solo el jefe de Academy cambia la foto." };
+  const { data: antes } = await supabase.from("ac_inscripciones").select("foto_path").eq("id", id).maybeSingle();
+  const { error } = await supabase.from("ac_inscripciones").update({ foto_path: null }).eq("id", id);
+  if (error) return { error: "No se pudo quitar la foto." };
+  if (antes?.foto_path) await supabase.storage.from("academy-fotos").remove([antes.foto_path]);
+  revalidatePath("/academy", "layout");
+  return { ok: "Foto quitada." };
 }

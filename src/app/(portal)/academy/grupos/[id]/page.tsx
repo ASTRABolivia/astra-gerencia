@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CamposGrupo } from "@/components/academy/campos-grupo";
-import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
+import { Boton, BotonAccion, BotonConfirmar, Formulario } from "@/components/formulario";
 import { Tarjeta } from "@/components/ui";
-import { obtenerAcademy } from "@/lib/academy";
-import { borrarGrupo, editarGrupo } from "@/lib/acciones/academy";
+import { fotosDe, obtenerAcademy } from "@/lib/academy";
+import { AvatarEstudiante } from "@/components/academy/avatar-estudiante";
+import { borrarGrupo, cambiarEstadoInscripcion, editarGrupo } from "@/lib/acciones/academy";
 import { SELECT_GRUPO, edad, enlaceWhatsapp, estadoInscripcion, rutaColegio, textoGrupo, tituloGrupo, type Grupo, type Inscripcion } from "@/lib/academy-opciones";
 
 /** Lista de un grupo (curso de un colegio): sus estudiantes, papás y teléfonos; cada nombre lleva a su perfil. */
@@ -22,6 +23,7 @@ export default async function ListaGrupo({ params }: { params: Promise<{ id: str
       : Promise.resolve({ data: [] }),
   ]);
   const alumnos = (data ?? []) as Inscripcion[];
+  const fotos = await fotosDe(supabase, alumnos);
   const { data: notasData } = alumnos.length
     ? await supabase.from("ac_notas").select("inscripcion_id, calificacion").in("inscripcion_id", alumnos.map((a) => a.id))
     : { data: [] };
@@ -71,15 +73,24 @@ export default async function ListaGrupo({ params }: { params: Promise<{ id: str
                 const anios = edad(a.est_fecha_nacimiento);
                 return (
                   <li key={a.id} className="p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <Link href={`/academy/estudiantes/${a.id}`} className="font-semibold text-noche hover:text-[#2f8a76] hover:underline">
-                        <span className="mr-2 text-gris">{n + 1}.</span>
-                        {a.est_apellidos}, {a.est_nombres}
-                        {anios != null && <span className="font-normal text-gris"> · {anios} años</span>}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <Link href={`/academy/estudiantes/${a.id}`} className="flex min-w-0 items-center gap-3 font-semibold text-noche hover:text-[#2f8a76]">
+                        <span className="w-5 shrink-0 text-right text-sm font-normal text-gris">{n + 1}.</span>
+                        <AvatarEstudiante id={a.id} nombre={a.est_nombres} foto={fotos[a.id]} tamano="sm" />
+                        <span className="min-w-0">
+                          {a.est_apellidos}, {a.est_nombres}
+                          {anios != null && <span className="font-normal text-gris"> · {anios} años</span>}
+                        </span>
                       </Link>
-                      <span className="flex items-center gap-2">
+                      <span className="flex flex-wrap items-center gap-2">
                         {resumenNotas(a.id)}
                         <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${est.clase}`}>{est.nombre}</span>
+                        {jefe && a.estado === "asignada" && (
+                          <BotonAccion accion={cambiarEstadoInscripcion.bind(null, a.id, "confirmada")}>Confirmar</BotonAccion>
+                        )}
+                        <Link href={`/academy/estudiantes/${a.id}`} className="rounded-full px-3 py-1.5 text-xs font-semibold text-noche ring-1 ring-linea hover:ring-[#44ae97]">
+                          Ver perfil
+                        </Link>
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-gris">
@@ -87,7 +98,7 @@ export default async function ListaGrupo({ params }: { params: Promise<{ id: str
                       <a href={enlaceWhatsapp(a.tut_celular)} target="_blank" rel="noreferrer" className="font-semibold text-emerald-700 hover:underline">
                         WhatsApp {a.tut_celular}
                       </a>
-                      {a.est_curso && ` · ${a.est_curso}`}
+                      {` · ${a.est_curso}${grupo.colegio.trim().toLowerCase() === "astra house" ? ` · ${a.est_colegio}` : ""}`}
                     </p>
                     <p className="mt-1 flex flex-wrap gap-2 text-xs">
                       {a.salud && <span className="rounded-full bg-[#f7e3e1] px-2.5 py-1 text-[#8a2a24]">Salud: {a.salud}</span>}

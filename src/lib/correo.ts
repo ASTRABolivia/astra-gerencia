@@ -20,7 +20,7 @@ const escapar = (s: string) =>
 const bsTexto = (n: number) =>
   `Bs ${Number(n).toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-type Correo = {
+export type Correo = {
   para: string | string[];
   asunto: string;
   nombre: string;
@@ -35,7 +35,7 @@ type Correo = {
 };
 
 /** Arma y envía un correo con la identidad del portal. Nunca lanza errores. */
-async function enviar(c: Correo): Promise<void> {
+export async function enviar(c: Correo): Promise<void> {
   const usuario = process.env.GMAIL_USUARIO;
   const clave = process.env.GMAIL_CLAVE_APP?.replace(/\s/g, "");
   if (!usuario || !clave) {

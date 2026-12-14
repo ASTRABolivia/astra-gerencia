@@ -1,5 +1,5 @@
 import { campo, etiqueta } from "@/components/ui";
-import { DIAS_SEMANA, NIVELES, diasDe, type Grupo } from "@/lib/academy-opciones";
+import { ASTRA_HOUSE, DIAS_SEMANA, NIVELES, diasDe, type Grupo } from "@/lib/academy-opciones";
 
 type Persona = { id: string; nombre: string; email: string };
 
@@ -21,9 +21,9 @@ export function CamposGrupo({
     <div className="grid gap-3 sm:grid-cols-2">
       <label className={etiqueta}>
         Colegio <span className="font-normal text-gris">(así aparece en el formulario)</span>
-        <input name="colegio" required maxLength={120} list="colegios-academy" defaultValue={grupo?.colegio ?? colegioInicial} placeholder="Ej.: San Agustín" className={campo} />
+        <input name="colegio" required maxLength={120} list="colegios-academy" defaultValue={grupo?.colegio ?? colegioInicial} placeholder="Ej.: San Agustín o ASTRA House" className={campo} />
         <datalist id="colegios-academy">
-          {colegios.map((c) => (
+          {[ASTRA_HOUSE, ...colegios.filter((c) => c !== ASTRA_HOUSE)].map((c) => (
             <option key={c} value={c} />
           ))}
         </datalist>

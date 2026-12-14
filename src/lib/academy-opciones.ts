@@ -64,10 +64,14 @@ export type Inscripcion = {
   autoriza_fotos: boolean;
   grupo_id: string | null;
   notas: string;
+  foto_path: string | null;
   creado_en: string;
 };
 
 export const SELECT_GRUPO = "*, mentor:perfiles!ac_grupos_mentor_id_fkey(id, nombre, email)";
+
+/** Las oficinas de ASTRA Bolivia funcionan como un colegio más: ahí van quienes vienen de colegios sin grupos de ASTRA. */
+export const ASTRA_HOUSE = "ASTRA House";
 
 /** Días de clase que elige el jefe al crear un grupo. */
 export const DIAS_SEMANA = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];

@@ -12,14 +12,18 @@ export function SubnavAcademy({ delArea, espera }: { delArea: boolean; espera: n
         {
           href: "/academy",
           texto: "Colegios y grupos",
-          activo: ruta === "/academy" || ["/academy/colegios", "/academy/grupos", "/academy/estudiantes"].some((r) => ruta.startsWith(r)),
+          activo: ruta === "/academy" || ["/academy/colegios", "/academy/grupos"].some((r) => ruta.startsWith(r)),
           cuenta: espera,
         },
+        { href: "/academy/estudiantes", texto: "Estudiantes", activo: ruta.startsWith("/academy/estudiantes") },
         { href: "/academy/virtual", texto: "Cursos virtuales", activo: ruta.startsWith("/academy/virtual") },
         { href: "/academy/tareas", texto: "Tareas y talleres", activo: ruta.startsWith("/academy/tareas") },
         { href: "/academy/eventos", texto: "Eventos", activo: ruta.startsWith("/academy/eventos") },
       ]
-    : [{ href: "/academy", texto: "Mis grupos", activo: true }];
+    : [
+        { href: "/academy", texto: "Mis grupos", activo: !ruta.startsWith("/academy/estudiantes") },
+        { href: "/academy/estudiantes", texto: "Mis estudiantes", activo: ruta.startsWith("/academy/estudiantes") },
+      ];
   return (
     <nav className="flex gap-1 overflow-x-auto">
       {pestanas.map((p) => (

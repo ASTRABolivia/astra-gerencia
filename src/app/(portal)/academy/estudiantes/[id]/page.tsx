@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Boton, BotonAccion, BotonConfirmar, Formulario } from "@/components/formulario";
 import { Avatar, Seccion, Tarjeta, campo, etiqueta } from "@/components/ui";
-import { obtenerAcademy } from "@/lib/academy";
+import { AvatarEstudiante } from "@/components/academy/avatar-estudiante";
+import { FotoEstudiante } from "@/components/academy/foto-estudiante";
+import { fotosDe, obtenerAcademy } from "@/lib/academy";
 import { borrarNota, cambiarEstadoInscripcion, crearNota, editarEstudiante, editarNota, guardarNotas, moverInscripcion } from "@/lib/acciones/academy";
 import {
   SELECT_GRUPO,
@@ -41,6 +43,7 @@ export default async function PerfilEstudiante({ params }: { params: Promise<{ i
     jefe ? supabase.from("ac_grupos").select(SELECT_GRUPO).order("colegio").order("nivel") : Promise.resolve({ data: [] }),
   ]);
   const grupo = grupoData as unknown as Grupo | null;
+  const fotos = await fotosDe(supabase, [e]);
   const notas = (notasData ?? []) as unknown as Nota[];
   const grupos = (gruposData ?? []) as unknown as Grupo[];
   const conNota = notas.filter((n) => n.calificacion != null);
@@ -87,11 +90,8 @@ export default async function PerfilEstudiante({ params }: { params: Promise<{ i
         </Link>
       )}
 
-      <div className="flex flex-wrap items-center gap-4">
-        <span className="flex size-16 items-center justify-center rounded-2xl bg-[#0c1225] text-xl font-black text-[#44ae97] uppercase">
-          {e.est_nombres[0]}
-          {e.est_apellidos[0]}
-        </span>
+      <div className="flex flex-wrap items-center gap-5">
+        <AvatarEstudiante id={e.id} nombre={e.est_nombres} foto={fotos[e.id]} tamano="lg" />
         <div className="min-w-0">
           <h2 className="titulo-astra text-3xl">
             {e.est_nombres} {e.est_apellidos}
@@ -100,7 +100,19 @@ export default async function PerfilEstudiante({ params }: { params: Promise<{ i
             {[anios != null && `${anios} años`, e.est_curso, e.est_colegio].filter(Boolean).join(" · ")}
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${est.clase}`}>{est.nombre}</span>
           </p>
+          {jefe && (
+            <div className="mt-2">
+              <FotoEstudiante inscripcionId={e.id} tieneFoto={!!e.foto_path} />
+            </div>
+          )}
         </div>
+        {jefe && e.estado === "asignada" && (
+          <div className="ml-auto rounded-2xl bg-[#e8f5f1] p-4 ring-1 ring-[#44ae97]">
+            <p className="mb-2 text-sm font-semibold text-noche">¿Está en el grupo?</p>
+            <BotonAccion accion={cambiarEstadoInscripcion.bind(null, e.id, "confirmada")}>Confirmar en el grupo</BotonAccion>
+            <p className="mt-2 max-w-[16rem] text-xs text-gris">A la familia le llegará un correo con sus datos y los de la clase.</p>
+          </div>
+        )}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">

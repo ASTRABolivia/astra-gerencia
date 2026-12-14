@@ -6,6 +6,7 @@ import { Seccion, Tarjeta } from "@/components/ui";
 import { obtenerAcademy } from "@/lib/academy";
 import { crearGrupo, ubicarPendientes } from "@/lib/acciones/academy";
 import { NIVELES, SELECT_GRUPO, edad, enlaceWhatsapp, rutaColegio, type Grupo, type Inscripcion } from "@/lib/academy-opciones";
+import { avisarInscripcionesNuevas } from "@/lib/avisos-academy";
 import { estadoGoogle, respaldarAcademy } from "@/lib/google";
 import { URL_NEXUS } from "@/lib/nexus-opciones";
 
@@ -40,7 +41,7 @@ export default async function ColegiosAcademy() {
   }
   const totalEstudiantes = [...enGrupo.values()].reduce((a, b) => a + b, 0);
 
-  if (delArea) after(() => respaldarAcademy().then(() => undefined));
+  if (delArea) after(() => avisarInscripcionesNuevas().then(() => respaldarAcademy()).then(() => undefined));
 
   return (
     <div className="space-y-8">
