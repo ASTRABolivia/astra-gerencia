@@ -1,7 +1,7 @@
 import { campo, etiqueta } from "@/components/ui";
 import { fecha } from "@/lib/formato";
 import type { MiembroMkt } from "@/lib/marketing";
-import { FORMATOS, MOMENTOS, PILARES, PROMOCIONA, REDES, ROLES_MKT, hora5, op, type Pieza } from "@/lib/marketing-opciones";
+import { FORMATOS, MOMENTOS, PILARES, PROMOCIONA, RATIOS, REDES, ROLES_MKT, hora5, op, type Pieza } from "@/lib/marketing-opciones";
 
 const etiquetaPersona = (m: MiembroMkt) =>
   `${m.nombre || m.email}${m.roles.length ? ` · ${m.roles.map((r) => op(ROLES_MKT, r).texto).join(", ")}` : m.rol_area === "admin" ? " · admin" : ""}`;
@@ -12,12 +12,15 @@ export function CamposPieza({
   equipo,
   campanas,
   eventos,
+  cuentas = [],
   inicial = {},
 }: {
   p?: Pieza;
   equipo: MiembroMkt[];
   campanas: { id: string; nombre: string }[];
   eventos: { id: string; titulo: string; fecha: string; area?: { nombre: string } | null }[];
+  /** Cuentas colaborativas ya usadas (para elegirlas de la lista). */
+  cuentas?: string[];
   inicial?: { fecha?: string; evento?: string; campana?: string; formato?: string; pilar?: string };
 }) {
   return (
@@ -32,6 +35,18 @@ export function CamposPieza({
           {FORMATOS.map((f) => <option key={f.valor} value={f.valor}>{f.texto}</option>)}
         </select>
       </label>
+      <fieldset className="block">
+        <legend className={etiqueta}>Proporción (puedes marcar varias)</legend>
+        <div className="mt-1.5 flex flex-wrap gap-2">
+          {RATIOS.map((r) => (
+            <label key={r.valor} title={r.detalle} className="flex cursor-pointer items-center gap-2 rounded-full bg-fondo px-3 py-1.5 text-sm text-noche ring-1 ring-linea has-checked:bg-violet-50 has-checked:ring-violet-400">
+              <input type="checkbox" name="ratios" value={r.valor} defaultChecked={p?.ratios?.includes(r.valor)} className="size-4 accent-violet-600" />
+              <span className="font-semibold">{r.texto}</span>
+              <span className="hidden text-xs text-gris sm:inline">{r.detalle.split(" · ")[0]}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <label className="block">
         <span className={etiqueta}>Pilar de contenido</span>
         <select name="pilar" required defaultValue={p?.pilar ?? inicial.pilar ?? "divulgacion"} className={campo}>
@@ -60,6 +75,26 @@ export function CamposPieza({
           ))}
         </div>
       </fieldset>
+      <fieldset className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
+        <label className="block">
+          <span className={etiqueta}>Cuenta colaborativa (opcional)</span>
+          <input name="colaboracion" list="cuentas-colaborativas" maxLength={80} defaultValue={p?.colaboracion ?? ""} placeholder="@fundacionpatino" className={campo} />
+          <datalist id="cuentas-colaborativas">
+            {cuentas.map((c) => <option key={c} value={c} />)}
+          </datalist>
+          <span className="mt-1 block text-xs text-gris">La cuenta con la que sale en colaboración (colab). Elige una ya usada o escribe otra.</span>
+        </label>
+        <label className="block">
+          <span className={etiqueta}>Cuentas etiquetadas (opcional)</span>
+          <input name="etiquetas" maxLength={500} defaultValue={p?.etiquetas ?? ""} placeholder="@umss, @nasa, @observatorio" className={campo} />
+          <span className="mt-1 block text-xs text-gris">Sepáralas con comas.</span>
+        </label>
+      </fieldset>
+      <label className="block">
+        <span className={etiqueta}>Fecha de entrega (te la entregan)</span>
+        <input type="date" name="fecha_entrega" defaultValue={p?.fecha_entrega ?? ""} className={campo} />
+        <span className="mt-1 block text-xs text-gris">Hasta cuándo el responsable te la entrega para el visto bueno. Le llega un recordatorio ese día.</span>
+      </label>
       <label className="block">
         <span className={etiqueta}>Fecha de publicación</span>
         <input type="date" name="fecha" defaultValue={p?.fecha ?? inicial.fecha ?? ""} className={campo} />
@@ -94,6 +129,11 @@ export function CamposPieza({
         <select name="momento" defaultValue={p?.momento ?? "antes"} className={campo}>
           {MOMENTOS.map((x) => <option key={x.valor} value={x.valor}>{x.texto}</option>)}
         </select>
+      </label>
+      <label className="block sm:col-span-2">
+        <span className={etiqueta}>Link de una publicación de referencia (opcional)</span>
+        <input name="referencia_link" type="url" maxLength={500} defaultValue={p?.referencia_link ?? ""} placeholder="https://www.instagram.com/p/…" className={campo} />
+        <span className="mt-1 block text-xs text-gris">Pega el link de una publicación que sirva de ejemplo. Los archivos (documentos, imágenes, videos) se suben en la página de la publicación.</span>
       </label>
       <label className="block sm:col-span-2">
         <span className={etiqueta}>Texto / brief (opcional)</span>

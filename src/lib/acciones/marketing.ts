@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { after } from "next/server";
 import { avisarMarketing } from "../correo";
 import { fecha as fechaTexto, nombreDe } from "../formato";
@@ -12,12 +13,16 @@ import {
   MOMENTOS,
   PILARES,
   PROMOCIONA,
+  RATIOS,
   REDES,
   ROLES_MKT,
   esDe,
   op,
   type EstadoPieza,
 } from "../marketing-opciones";
+import { abrirSubida, actualizarDrivePieza, aLaPapelera, archivoSubido, subirPorServidor } from "../drive-marketing";
+import { rutaRecibido } from "../enlace-recibido";
+import { registrarRecibido } from "../recibido";
 import { crearClienteAdmin } from "../supabase/server";
 import type { Estado, PersonaResumen } from "../tipos";
 
@@ -73,6 +78,17 @@ function enSegundoPlano(fn: () => Promise<void>) {
   });
 }
 
+/** Mantiene al día la carpeta de Drive de la publicación (Word de detalles y nombre), sin hacer esperar. */
+function alDrive(piezaId: string) {
+  after(async () => {
+    try {
+      await actualizarDrivePieza(piezaId);
+    } catch (e) {
+      console.error("[drive] No se pudo actualizar la carpeta de la publicación:", e);
+    }
+  });
+}
+
 // ---------- Publicaciones ----------
 
 function leerPieza(fd: FormData) {
@@ -84,6 +100,11 @@ function leerPieza(fd: FormData) {
   const fecha = opcional(fd, "fecha");
   const hora = opcional(fd, "hora");
   const redes = fd.getAll("redes").map(String).filter((r) => esDe(REDES, r));
+  const ratios = [...new Set(fd.getAll("ratios").map(String).filter((r) => esDe(RATIOS, r)))];
+  const fechaEntrega = opcional(fd, "fecha_entrega");
+  const referencia = opcional(fd, "referencia_link");
+  // "fundacionpatino" → "@fundacionpatino"
+  const colaboracion = opcional(fd, "colaboracion")?.replace(/^@?/, "@").slice(0, 80) ?? null;
   if (titulo.length < 2 || titulo.length > 160) return { error: "Escribe el título de la publicación." } as const;
   if (!esDe(FORMATOS, formato)) return { error: "Elige el formato." } as const;
   if (!esDe(PILARES, pilar)) return { error: "Elige el pilar de contenido." } as const;
@@ -91,6 +112,8 @@ function leerPieza(fd: FormData) {
   if (momento && !esDe(MOMENTOS, momento)) return { error: "Revisa el momento del evento." } as const;
   if (fecha && !FECHA.test(fecha)) return { error: "Revisa la fecha." } as const;
   if (hora && !HORA.test(hora)) return { error: "Revisa la hora." } as const;
+  if (fechaEntrega && !FECHA.test(fechaEntrega)) return { error: "Revisa la fecha de entrega." } as const;
+  if (referencia && !/^https?:\/\/\S+$/i.test(referencia)) return { error: "El link de referencia debe empezar con https://" } as const;
   return {
     datos: {
       titulo,
@@ -104,6 +127,11 @@ function leerPieza(fd: FormData) {
       momento: idOpcional(fd, "evento_id") ? momento : null,
       fecha,
       hora,
+      ratios,
+      fecha_entrega: fechaEntrega,
+      colaboracion: colaboracion === "@" ? null : colaboracion,
+      etiquetas: opcional(fd, "etiquetas")?.slice(0, 500) ?? null,
+      referencia_link: referencia,
       responsable_id: idOpcional(fd, "responsable_id"),
       copy: opcional(fd, "copy"),
     },
@@ -113,11 +141,15 @@ function leerPieza(fd: FormData) {
 function avisarAsignada(piezaId: string, responsableId: string | null, quien: string, yo: string) {
   if (!responsableId || responsableId === yo) return;
   enSegundoPlano(async () => {
-    const [p, { data: pz }] = await Promise.all([
+    const admin = crearClienteAdmin();
+    const [p, { data: pz }, { data: tarea }] = await Promise.all([
       persona(responsableId),
-      crearClienteAdmin().from("mkt_piezas").select("titulo, formato, pilar, fecha, copy").eq("id", piezaId).single(),
+      admin.from("mkt_piezas").select("titulo, formato, pilar, fecha, fecha_entrega, ratios, copy, campana:iniciativas(nombre)").eq("id", piezaId).single(),
+      admin.from("tareas").select("id").eq("pieza_id", piezaId).maybeSingle(),
     ]);
     if (!p?.activo || !p.email || !pz) return;
+    const campana = (pz.campana as unknown as { nombre: string } | null)?.nombre;
+    const recibido = tarea ? rutaRecibido(tarea.id, responsableId, yo) : undefined;
     await avisarMarketing({
       para: [{ email: p.email, nombre: nombreDe(p) }],
       asunto: `Nueva publicación para ti: ${pz.titulo}`,
@@ -125,11 +157,15 @@ function avisarAsignada(piezaId: string, responsableId: string | null, quien: st
       titulo: pz.titulo,
       descripcion: pz.copy,
       filas: [
-        ["Formato", op(FORMATOS, pz.formato).texto],
+        ["Formato", op(FORMATOS, pz.formato).texto + (pz.ratios?.length ? ` · ${pz.ratios.join(", ")}` : "")],
         ["Pilar", op(PILARES, pz.pilar).texto],
+        ...(campana ? ([["Campaña", campana]] as [string, string][]) : []),
+        ["Entregas el", pz.fecha_entrega ? fechaTexto(pz.fecha_entrega) : "Sin fecha"],
         ["Sale el", pz.fecha ? fechaTexto(pz.fecha) : "Sin fecha"],
       ],
-      boton: { texto: "Ver la publicación", ruta: `/marketing/piezas/${piezaId}` },
+      ...(recibido
+        ? { boton: { texto: "✓ Marcar como recibida", ruta: recibido }, botonSecundario: { texto: "Ver la publicación", ruta: `/marketing/piezas/${piezaId}` } }
+        : { boton: { texto: "Ver la publicación", ruta: `/marketing/piezas/${piezaId}` } }),
     });
   });
 }
@@ -157,6 +193,7 @@ export async function editarPieza(id: string, _: Estado, fd: FormData): Promise<
   const { data } = await supabase.from("mkt_piezas").update(r.datos).eq("id", id).select("id");
   if (!data?.length) return { error: "No se pudo guardar. Solo el jefe de Marketing edita los datos." };
   if (antes && antes.responsable_id !== r.datos.responsable_id) avisarAsignada(id, r.datos.responsable_id, nombreDe(perfil), perfil.id);
+  alDrive(id);
   refrescar();
   return { ok: "Cambios guardados." };
 }
@@ -187,6 +224,7 @@ export async function moverPieza(id: string, estado: EstadoPieza): Promise<Estad
       });
     });
   }
+  alDrive(id);
   refrescar();
   return { ok: `Ahora está: ${op(ESTADOS_PIEZA, estado).texto}.` };
 }
@@ -219,6 +257,7 @@ export async function revisarPieza(id: string, _: Estado, fd: FormData): Promise
       boton: { texto: "Ver la publicación", ruta: `/marketing/piezas/${id}` },
     });
   });
+  alDrive(id);
   refrescar();
   return { ok: decision === "aprobado" ? "Aprobada. Ya se puede programar." : "Se devolvió con tus cambios." };
 }
@@ -237,8 +276,109 @@ export async function publicarPieza(id: string, _: Estado, fd: FormData): Promis
   if (link) cambios.link = link;
   const { data, error } = await supabase.from("mkt_piezas").update(cambios).eq("id", id).select("id");
   if (error || !data?.length) return { error: "No se pudo guardar. Primero necesita el visto bueno." };
+  alDrive(id);
   refrescar();
   return { ok: estado === "publicado" ? "¡Publicada!" : "Programada." };
+}
+
+/** El responsable confirma que recibió la publicación (cuenta como su tarea recibida). */
+export async function marcarPiezaRecibida(piezaId: string): Promise<Estado> {
+  const { supabase, perfil } = await obtenerMarketing();
+  const { data: t } = await supabase.from("tareas").select("id").eq("pieza_id", piezaId).maybeSingle();
+  if (!t) return { error: "Esta publicación todavía no tiene responsable." };
+  const r = await registrarRecibido(t.id, perfil.id, null);
+  if (r === "error") return { error: "Solo el responsable la puede marcar como recibida." };
+  refrescar();
+  return { ok: r === "ya" ? "Ya la habías marcado como recibida." : "Listo: avisamos a quien te la asignó." };
+}
+
+// ---------- Archivos de referencia (carpeta de la publicación en Drive) ----------
+
+const MAX_ARCHIVO = 5 * 1024 ** 3; // 5 GB
+const MAX_POR_SERVIDOR = 4 * 1024 ** 2; // plan B: hasta 4 MB pasando por el portal
+
+/** Solo el jefe de Marketing (o admin) y el responsable de la publicación suben archivos. */
+async function puedeSubir(piezaId: string) {
+  if (!ID.test(piezaId)) return null;
+  const m = await obtenerMarketing();
+  const { data } = await m.supabase.from("mkt_piezas").select("id, responsable_id").eq("id", piezaId).maybeSingle();
+  if (!data || (!m.jefe && data.responsable_id !== m.perfil.id)) return null;
+  return m;
+}
+
+/** Paso 1: abre la subida directa a Drive y devuelve el enlace para el navegador. */
+export async function iniciarSubidaReferencia(
+  piezaId: string,
+  archivo: { nombre: string; tipo: string; tamano: number },
+): Promise<{ url?: string; error?: string }> {
+  const nombre = String(archivo.nombre ?? "").trim().slice(0, 200);
+  const tamano = Number(archivo.tamano);
+  if (!nombre) return { error: "El archivo no tiene nombre." };
+  if (!Number.isFinite(tamano) || tamano <= 0) return { error: `“${nombre}” está vacío.` };
+  if (tamano > MAX_ARCHIVO) return { error: `“${nombre}” pesa más de 5 GB.` };
+  if (!(await puedeSubir(piezaId))) return { error: "Solo el jefe de Marketing o el responsable suben archivos a esta publicación." };
+  const h = await headers();
+  const origen = h.get("origin") ?? `https://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  try {
+    return { url: await abrirSubida(piezaId, { nombre, tipo: String(archivo.tipo ?? ""), tamano }, origen) };
+  } catch (e) {
+    console.error("[drive] No se pudo abrir la subida:", e);
+    return { error: e instanceof Error ? e.message : "No se pudo conectar con Google Drive." };
+  }
+}
+
+/** Paso 2: el archivo ya está en Drive; se anota en la publicación y se actualiza el Word. */
+export async function confirmarSubidaReferencia(piezaId: string, driveId: string): Promise<Estado> {
+  const m = await puedeSubir(piezaId);
+  if (!m) return { error: "Solo el jefe de Marketing o el responsable suben archivos a esta publicación." };
+  if (!/^[\w-]{10,}$/.test(driveId)) return { error: "Google no devolvió el archivo." };
+  try {
+    const datos = await archivoSubido(piezaId, driveId);
+    const { error } = await m.supabase.from("mkt_pieza_archivos").insert({ pieza_id: piezaId, ...datos, subido_por: m.perfil.id });
+    if (error) {
+      after(() => aLaPapelera(driveId).catch(() => {}));
+      return { error: "No se pudo anotar el archivo en la publicación." };
+    }
+  } catch (e) {
+    console.error("[drive] No se pudo confirmar la subida:", e);
+    return { error: e instanceof Error ? e.message : "No se pudo leer el archivo en Drive." };
+  }
+  alDrive(piezaId);
+  revalidatePath(`/marketing/piezas/${piezaId}`);
+  return { ok: "Archivo subido." };
+}
+
+/** Plan B: archivos chicos (hasta 4 MB) pasan por el portal si el navegador no pudo subir directo. */
+export async function subirReferenciaPorServidor(piezaId: string, fd: FormData): Promise<Estado> {
+  const archivo = fd.get("archivo");
+  if (!(archivo instanceof File) || !archivo.size) return { error: "Elige un archivo." };
+  if (archivo.size > MAX_POR_SERVIDOR) return { error: `“${archivo.name}” no se pudo subir directo a Drive y pesa más de 4 MB.` };
+  if (!(await puedeSubir(piezaId))) return { error: "Solo el jefe de Marketing o el responsable suben archivos a esta publicación." };
+  try {
+    const id = await subirPorServidor(piezaId, archivo);
+    return await confirmarSubidaReferencia(piezaId, id);
+  } catch (e) {
+    console.error("[drive] No se pudo subir por el servidor:", e);
+    return { error: e instanceof Error ? e.message : "No se pudo subir a Google Drive." };
+  }
+}
+
+/** Quita un archivo de la publicación (en Drive queda en la papelera, se puede recuperar 30 días). */
+export async function quitarReferencia(id: string): Promise<Estado> {
+  const { supabase } = await obtenerMarketing();
+  const { data } = await supabase.from("mkt_pieza_archivos").delete().eq("id", id).select("pieza_id, drive_id");
+  if (!data?.length) return { error: "Solo el jefe de Marketing o quien lo subió lo puede quitar." };
+  const { pieza_id, drive_id } = data[0];
+  after(async () => {
+    try {
+      await aLaPapelera(drive_id);
+      await actualizarDrivePieza(pieza_id);
+    } catch (e) {
+      console.error("[drive] No se pudo quitar el archivo de Drive:", e);
+    }
+  });
+  revalidatePath(`/marketing/piezas/${pieza_id}`);
+  return { ok: "Archivo quitado." };
 }
 
 export async function borrarPieza(id: string): Promise<Estado> {

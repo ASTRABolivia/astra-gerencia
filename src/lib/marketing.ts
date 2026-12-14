@@ -22,7 +22,7 @@ export const obtenerMarketing = cache(async () => {
     roles,
     productor: roles.includes("produccion_audiovisual"),
     gestor: roles.includes("gestion_redes"),
-    veGrabaciones: jefe || roles.includes("produccion_audiovisual") || roles.includes("gestion_redes"),
+    veGrabaciones: jefe || roles.includes("produccion_audiovisual") || roles.includes("gestion_redes") || roles.includes("divulgador"),
   };
 });
 
@@ -45,4 +45,10 @@ export async function equipoMarketing(
   for (const a of admins ?? []) if (!lista.has(a.id)) lista.set(a.id, { ...a, rol_area: "admin", roles: [] });
   for (const r of roles ?? []) lista.get(r.perfil_id)?.roles.push(r.rol as RolMkt);
   return [...lista.values()].sort((a, b) => (a.nombre || a.email).localeCompare(b.nombre || b.email));
+}
+
+/** Cuentas colaborativas ya usadas en publicaciones (para elegirlas de una lista). */
+export async function cuentasColaborativas(supabase: Awaited<ReturnType<typeof obtenerSesion>>["supabase"]): Promise<string[]> {
+  const { data } = await supabase.from("mkt_piezas").select("colaboracion").not("colaboracion", "is", null).order("creado_en", { ascending: false }).limit(500);
+  return [...new Set((data ?? []).map((d) => String(d.colaboracion)))].sort((a, b) => a.localeCompare(b));
 }

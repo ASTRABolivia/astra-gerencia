@@ -16,7 +16,7 @@ export default async function CampanasPage({ searchParams }: { searchParams: Pro
     supabase.from("iniciativas").select("*").eq("area_id", marketing.id).order("estado").order("fecha_inicio", { ascending: false, nullsFirst: false }),
     supabase.from("eventos").select(SELECT_EVENTO).gte("fecha", hoy().slice(0, 8) + "01").order("fecha"),
     supabase.from("mkt_piezas").select("iniciativa_id, estado").not("iniciativa_id", "is", null),
-    supabase.from("tareas").select("iniciativa_id, estado").eq("area_id", marketing.id).not("iniciativa_id", "is", null),
+    supabase.from("tareas").select("iniciativa_id, estado").eq("area_id", marketing.id).is("pieza_id", null).not("iniciativa_id", "is", null),
   ]);
   const campanas = (cData ?? []) as Campana[];
   const eventos = (evData ?? []) as unknown as Evento[];

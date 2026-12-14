@@ -149,7 +149,12 @@ export default async function TareasPage({ searchParams }: { searchParams: Promi
         </section>
       )}
 
-      <form className="mb-6 grid gap-3 rounded-2xl bg-white p-5 ring-1 ring-linea sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr_auto] lg:items-end">
+      {/* La clave hace que el formulario se rearme al cambiar de vista (Todas / Mías / Asignadas):
+          sin ella, el navegador conservaba lo elegido antes y "Filtrar" sacaba de la vista. */}
+      <form
+        key={JSON.stringify(f)}
+        className="mb-6 grid gap-3 rounded-2xl bg-white p-5 ring-1 ring-linea sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr_auto] lg:items-end"
+      >
         <label className="text-xs font-semibold uppercase tracking-wide text-noche">
           Buscar
           <input name="q" defaultValue={f.q} placeholder="Nombre de la tarea" className={campo} />

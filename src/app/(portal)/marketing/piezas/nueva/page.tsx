@@ -6,7 +6,7 @@ import { SeccionMkt } from "@/components/marketing/ui";
 import { Tarjeta } from "@/components/ui";
 import { crearPieza } from "@/lib/acciones/marketing";
 import { hoy } from "@/lib/formato";
-import { equipoMarketing, obtenerMarketing } from "@/lib/marketing";
+import { cuentasColaborativas, equipoMarketing, obtenerMarketing } from "@/lib/marketing";
 import { SELECT_EVENTO, type Evento } from "@/lib/marketing-opciones";
 
 /** Marketing · Nueva publicación (solo el jefe). */
@@ -18,10 +18,11 @@ export default async function NuevaPiezaPage({
   const q = await searchParams;
   const { supabase, jefe, marketing } = await obtenerMarketing();
   if (!jefe) redirect("/marketing/produccion");
-  const [equipo, { data: campanas }, { data: eventos }] = await Promise.all([
+  const [equipo, { data: campanas }, { data: eventos }, cuentas] = await Promise.all([
     equipoMarketing(supabase, marketing.id),
     supabase.from("iniciativas").select("id, nombre").eq("area_id", marketing.id).eq("estado", "activa").order("nombre"),
     supabase.from("eventos").select(SELECT_EVENTO).gte("fecha", hoy().slice(0, 8) + "01").order("fecha"),
+    cuentasColaborativas(supabase),
   ]);
   return (
     <div className="mx-auto max-w-3xl">
@@ -29,8 +30,11 @@ export default async function NuevaPiezaPage({
       <Tarjeta className="mt-3">
         <SeccionMkt>Nueva publicación</SeccionMkt>
         <Formulario accion={crearPieza} className="space-y-5">
-          <CamposPieza equipo={equipo} campanas={campanas ?? []} eventos={(eventos ?? []) as unknown as Evento[]} inicial={q} />
-          <p className="text-xs text-gris">Si eliges responsable, le llega un correo y la publicación pasa a “En producción”.</p>
+          <CamposPieza equipo={equipo} campanas={campanas ?? []} eventos={(eventos ?? []) as unknown as Evento[]} cuentas={cuentas} inicial={q} />
+          <p className="text-xs text-gris">
+            Si eliges responsable, le llega un correo, la publicación pasa a “En producción” y aparece en sus tareas.
+            Después de crearla podrás subir archivos de referencia (documentos, imágenes o videos).
+          </p>
           <Boton>Crear publicación</Boton>
         </Formulario>
       </Tarjeta>

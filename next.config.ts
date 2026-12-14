@@ -36,7 +36,8 @@ const nextConfig: NextConfig = {
     return [
       ...nexusViejo,
       {
-        source: "/:ruta*",
+        // Menos /gerencia/api/…: el recordatorio diario de Vercel (cron) entra por el link de Vercel y no sigue redirecciones.
+        source: "/:ruta((?!gerencia/api/).*)",
         has: [{ type: "host", value: ".*\\.vercel\\.app" }],
         destination: `https://${dominioOficial}/:ruta*`,
         basePath: false,
@@ -63,9 +64,11 @@ const nextConfig: NextConfig = {
     };
   },
   // La plantilla del membrete (plantillas/membrete-astra.docx) va con las descargas en Word.
-  outputFileTracingIncludes: { "**/word": ["./plantillas/**"] },
+  // También va con Marketing: cada publicación con archivos tiene un Word de detalles en su carpeta de Drive.
+  outputFileTracingIncludes: { "**/word": ["./plantillas/**"], "/marketing/**": ["./plantillas/**"] },
   experimental: {
-    serverActions: { allowedOrigins: dominios },
+    // 4 MB: archivos chicos de referencia que pasan por el portal si el navegador no puede subir directo a Drive.
+    serverActions: { allowedOrigins: dominios, bodySizeLimit: "4mb" },
   },
 };
 

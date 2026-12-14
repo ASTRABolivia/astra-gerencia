@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { CamposTarea } from "@/components/campos-tarea";
 import { Participantes } from "@/components/participantes";
 import { Boton, BotonConfirmar, Formulario } from "@/components/formulario";
@@ -19,6 +19,8 @@ export default async function TareaPage({ params }: { params: Promise<{ id: stri
   const { data } = await supabase.from("tareas").select(SELECT_TAREA).eq("id", id).maybeSingle();
   if (!data) notFound();
   const tarea = data as unknown as Tarea;
+  // Las publicaciones de Marketing se trabajan en su propia página (la tarea se actualiza sola).
+  if (tarea.pieza_id) redirect(`/marketing/piezas/${tarea.pieza_id}`);
 
   const gestiona = puedeGestionar(perfil, tarea);
   const esResponsable = tarea.responsable_id === perfil.id || !!tarea.participantes?.some((p) => p.perfil_id === perfil.id);

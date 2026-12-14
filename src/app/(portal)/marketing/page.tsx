@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { Chip, ChipPilar, Meta, SeccionMkt, botonMkt, redesCortas } from "@/components/marketing/ui";
+import { Chip, ChipPilar, Meta, SeccionMkt, botonMkt, redesCortas, textoFormato } from "@/components/marketing/ui";
 import { Tarjeta } from "@/components/ui";
 import { fecha, hoy } from "@/lib/formato";
 import { obtenerMarketing } from "@/lib/marketing";
 import {
   ESTADOS_PIEZA,
+  FORMATOS_GRAFICOS,
   INICIO_METAS,
   META_MES,
   PILARES,
@@ -40,6 +41,8 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
   const sinFecha = (sinFechaData ?? []) as unknown as Pieza[];
 
   const delFormato = (f: string) => todas.filter((p) => p.formato === f);
+  // Gráfica, carrusel y post cuentan para la meta de gráficas.
+  const graficas = todas.filter((p) => FORMATOS_GRAFICOS.includes(p.formato));
   const publicadas = (l: Pieza[]) => l.filter((p) => p.estado === "publicado").length;
   const conMeta = mes >= INICIO_METAS;
   const porPilar = PILARES.map((p) => ({ ...p, n: todas.filter((x) => x.pilar === p.valor).length }));
@@ -62,7 +65,7 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
   return (
     <>
       <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Meta titulo="Gráficas" planificadas={delFormato("grafica").length} hechas={publicadas(delFormato("grafica"))} meta={conMeta ? META_MES.grafica : undefined} />
+        <Meta titulo="Gráficas, carruseles y posts" planificadas={graficas.length} hechas={publicadas(graficas)} meta={conMeta ? META_MES.grafica : undefined} />
         <Meta titulo="Videos cortos" planificadas={delFormato("video_corto").length} hechas={publicadas(delFormato("video_corto"))} meta={conMeta ? META_MES.video_corto : undefined} />
         <Meta titulo="Videos largos" planificadas={delFormato("video_largo").length} hechas={publicadas(delFormato("video_largo"))} />
         <div className="rounded-2xl bg-white p-4 ring-1 ring-linea">
@@ -128,7 +131,7 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
                         return (
                           <Link key={p.id} href={`/marketing/piezas/${p.id}`} className={`mt-1 block rounded-md px-1.5 py-0.5 text-[11px] leading-snug ${pil.chip} ${p.estado === "publicado" ? "opacity-60" : ""}`} title={`${p.titulo} · ${op(ESTADOS_PIEZA, p.estado).texto}`}>
                             <span className="block truncate font-semibold">{p.estado === "publicado" ? "✓ " : ""}{p.titulo}</span>
-                            <span className="block truncate opacity-80">{p.formato === "grafica" ? "Gráfica" : p.formato === "video_corto" ? "Video" : "Video largo"}{p.redes.length ? ` · ${redesCortas(p.redes)}` : ""}{p.hora ? ` · ${hora5(p.hora)}` : ""}</span>
+                            <span className="block truncate opacity-80">{textoFormato(p.formato)}{p.redes.length ? ` · ${redesCortas(p.redes)}` : ""}{p.hora ? ` · ${hora5(p.hora)}` : ""}</span>
                           </Link>
                         );
                       })}

@@ -273,6 +273,7 @@ export async function avisarMarketing(aviso: {
   descripcion?: string | null;
   filas: [string, string][];
   boton: { texto: string; ruta: string };
+  botonSecundario?: { texto: string; ruta: string };
 }): Promise<void> {
   for (const p of aviso.para) {
     await enviar({ ...aviso, para: p.email, nombre: p.nombre });

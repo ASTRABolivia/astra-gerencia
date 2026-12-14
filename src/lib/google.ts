@@ -325,3 +325,22 @@ export async function respaldarAcademy({ forzar = false } = {}): Promise<{ ok: b
     return { ok: false, mensaje };
   }
 }
+
+// ---------------------------------------------------------------------
+// Acceso para otros módulos (p. ej. las carpetas de las publicaciones de Marketing)
+// ---------------------------------------------------------------------
+export const DRIVE_API = DRIVE;
+export const DRIVE_SUBIDA = "https://www.googleapis.com/upload/drive/v3";
+
+/** Token y ayudas de Drive de la cuenta conectada. null si Google no está conectado. */
+export async function sesionDrive() {
+  const c = await leerConexion();
+  if (!c || !googleConfigurado()) return null;
+  const token = await tokenDeAcceso(c);
+  return {
+    token,
+    pedir: <T,>(url: string, init?: RequestInit) => google<T>(token, url, init),
+    carpeta: (clave: string, nombre: string, madre?: { clave: string; nombre: string }) => carpetaConToken(token, c, clave, nombre, madre),
+    existe: (id: string) => existeEnDrive(token, id),
+  };
+}

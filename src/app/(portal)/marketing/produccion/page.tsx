@@ -15,7 +15,7 @@ export default async function ProduccionPage({ searchParams }: { searchParams: P
   if (mias === "1") consulta = consulta.eq("responsable_id", perfil.id);
   const [{ data }, { data: tareasData }] = await Promise.all([
     consulta,
-    supabase.from("tareas").select(SELECT_TAREA).eq("area_id", marketing.id).neq("estado", "completada").order("fecha_entrega", { ascending: true, nullsFirst: false }),
+    supabase.from("tareas").select(SELECT_TAREA).eq("area_id", marketing.id).is("pieza_id", null).neq("estado", "completada").order("fecha_entrega", { ascending: true, nullsFirst: false }),
   ]);
   const piezas = (data ?? []) as unknown as Pieza[];
   const tareas = (tareasData ?? []) as unknown as Tarea[];
@@ -56,6 +56,7 @@ export default async function ProduccionPage({ searchParams }: { searchParams: P
                   {lista.length === 0 && <li className="px-2 py-6 text-center text-xs text-gris">Nada por aquí</li>}
                   {lista.map((p) => {
                     const tarde = p.fecha && p.fecha < dia && p.estado !== "publicado";
+                    const porEntregar = p.fecha_entrega && ["idea", "produccion", "cambios"].includes(p.estado);
                     return (
                       <li key={p.id}>
                         <Link href={`/marketing/piezas/${p.id}`} className="block rounded-xl bg-white p-3 ring-1 ring-linea transition hover:-translate-y-0.5 hover:ring-violet-400">
@@ -75,6 +76,11 @@ export default async function ProduccionPage({ searchParams }: { searchParams: P
                             </span>
                             <span className={`shrink-0 ${tarde ? "font-semibold text-rojo" : ""}`}>{p.fecha ? fecha(p.fecha) : "Sin fecha"}</span>
                           </div>
+                          {porEntregar && (
+                            <p className={`mt-1 text-[11px] ${p.fecha_entrega! < dia ? "font-semibold text-rojo" : "text-gris"}`}>
+                              Entrega: {fecha(p.fecha_entrega)}{p.fecha_entrega! < dia ? " · atrasada" : ""}
+                            </p>
+                          )}
                         </Link>
                       </li>
                     );

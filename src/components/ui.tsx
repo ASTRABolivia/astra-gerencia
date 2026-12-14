@@ -89,7 +89,21 @@ export function FechaEntrega({ tarea }: { tarea: Pick<Tarea, "fecha_entrega" | "
 }
 
 /** Proyecto de ARL y su etapa, o la campaña / taller / curso de la tarea. */
-export function ContextoTarea({ tarea }: { tarea: Pick<Tarea, "proyecto" | "fase" | "iniciativa"> }) {
+export function ContextoTarea({ tarea }: { tarea: Pick<Tarea, "proyecto" | "fase" | "iniciativa" | "pieza_id"> }) {
+  if (tarea.pieza_id) {
+    return (
+      <>
+        <span className="inline-flex shrink-0 items-center rounded-full bg-violet-100 px-2 py-0.5 font-semibold text-violet-800">Publicación de Marketing</span>
+        {tarea.iniciativa ? (
+          <span className="inline-flex min-w-0 items-center rounded-full bg-[#e3e6f3] px-2 py-0.5 font-medium text-noche">
+            <span className="truncate">Campaña: {tarea.iniciativa.nombre}</span>
+          </span>
+        ) : (
+          <span className="inline-flex items-center rounded-full bg-fondo px-2 py-0.5 font-medium text-gris ring-1 ring-linea">Contenido regular</span>
+        )}
+      </>
+    );
+  }
   if (tarea.proyecto) {
     const fase = textoFase(tarea.fase);
     return (
@@ -139,7 +153,7 @@ export function ListaTareas({
         {tareas.map((t) => (
           <li key={t.id}>
             <Link
-              href={`/tareas/${t.id}`}
+              href={t.pieza_id ? `/marketing/piezas/${t.pieza_id}` : `/tareas/${t.id}`}
               className="grid gap-2 px-6 py-4 transition hover:bg-fondo lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_110px_130px_120px_140px] lg:items-center lg:gap-4"
             >
               <div className="min-w-0">

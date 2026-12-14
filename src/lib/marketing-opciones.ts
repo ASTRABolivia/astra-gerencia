@@ -16,10 +16,23 @@ export type Pilar = (typeof PILARES)[number]["valor"];
 
 export const FORMATOS = [
   { valor: "grafica", texto: "Gráfica", plural: "Gráficas", icono: "▣" },
+  { valor: "carrusel", texto: "Carrusel", plural: "Carruseles", icono: "▤" },
+  { valor: "post", texto: "Post", plural: "Posts", icono: "□" },
+  { valor: "divulgativo", texto: "Divulgativo", plural: "Divulgativos", icono: "✦" },
   { valor: "video_corto", texto: "Video corto", plural: "Videos cortos", icono: "▶" },
   { valor: "video_largo", texto: "Video largo", plural: "Videos largos", icono: "▶▶" },
 ] as const;
 export type Formato = (typeof FORMATOS)[number]["valor"];
+/** Formatos de imagen: cuentan para la meta mensual de gráficas. */
+export const FORMATOS_GRAFICOS: readonly string[] = ["grafica", "carrusel", "post"];
+
+/** Proporciones (ratios) de la publicación; se pueden elegir varias. */
+export const RATIOS = [
+  { valor: "9:16", texto: "9:16", detalle: "Vertical · reels, historias, TikTok" },
+  { valor: "16:9", texto: "16:9", detalle: "Horizontal · YouTube, pantallas" },
+  { valor: "3:4", texto: "3:4", detalle: "Feed de Instagram" },
+] as const;
+export type Ratio = (typeof RATIOS)[number]["valor"];
 
 /** Meta mensual (desde enero de 2027). Los videos largos no tienen meta fija. */
 export const META_MES: Partial<Record<Formato, number>> = { grafica: 12, video_corto: 12 };
@@ -70,6 +83,7 @@ export const ROLES_MKT = [
   { valor: "diseno_grafico", texto: "Diseño gráfico", detalle: "Recibe las gráficas" },
   { valor: "edicion_video", texto: "Edición de video", detalle: "Recibe los videos para editar" },
   { valor: "gestion_redes", texto: "Gestión de redes", detalle: "Ve las grabaciones, programa y publica" },
+  { valor: "divulgador", texto: "Divulgador(a)", detalle: "Presenta y explica en los videos; ve las grabaciones y sus guiones" },
 ] as const;
 export type RolMkt = (typeof ROLES_MKT)[number]["valor"];
 
@@ -124,6 +138,16 @@ export type Pieza = {
   momento: string | null;
   fecha: string | null;
   hora: string | null;
+  /** Proporciones: 9:16, 16:9, 3:4 (varias). */
+  ratios: Ratio[];
+  /** Cuándo el responsable entrega al jefe. */
+  fecha_entrega: string | null;
+  /** Cuenta con la que sale en colaboración (p. ej. @fundacionpatino). */
+  colaboracion: string | null;
+  /** Cuentas etiquetadas, como se escriban (p. ej. "@umss, @nasa"). */
+  etiquetas: string | null;
+  /** Link de una publicación de referencia. */
+  referencia_link: string | null;
   estado: EstadoPieza;
   responsable_id: string | null;
   copy: string | null;
@@ -138,6 +162,23 @@ export type Pieza = {
 };
 export const SELECT_PIEZA =
   "*, responsable:perfiles!mkt_piezas_responsable_id_fkey(id, nombre, email), campana:iniciativas(id, nombre), evento:eventos(id, titulo, fecha)";
+
+/** Archivo de referencia de una publicación (vive en el Drive de ASTRA). */
+export type ArchivoPieza = {
+  id: string;
+  pieza_id: string;
+  drive_id: string;
+  nombre: string;
+  tipo: string | null;
+  tamano: number | null;
+  url: string;
+  subido_por: string | null;
+  subido_en: string;
+};
+
+/** "@umss, @nasa  @esa" → ["@umss", "@nasa", "@esa"] */
+export const listaCuentas = (t: string | null | undefined) =>
+  (t ?? "").split(/[\s,;]+/).map((c) => c.trim()).filter(Boolean).map((c) => (c.startsWith("@") ? c : `@${c}`));
 
 export type Video = {
   id: string;
