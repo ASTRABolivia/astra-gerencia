@@ -73,7 +73,9 @@ export default async function MovimientosPage({
   const gastos = suma(reales.filter((m) => m.tipo === "gasto"));
   const conFactura = reales.filter((m) => m.tipo === "gasto" && m.factura === "con");
   const giros = movimientos.filter(esGiro);
-  const netoGiros = suma(giros.filter((m) => m.tipo === "ingreso")) - suma(giros.filter((m) => m.tipo === "gasto"));
+  const girosRecibidos = suma(giros.filter((m) => m.tipo === "ingreso"));
+  const girosEnviados = suma(giros.filter((m) => m.tipo === "gasto"));
+  const netoGiros = girosRecibidos - girosEnviados;
 
   const enlace = (extra: Record<string, string | undefined>) => {
     const q = new URLSearchParams(Object.entries({ mes, tipo, area, ...extra }).filter(([, v]) => v) as [string, string][]);
@@ -94,9 +96,14 @@ export default async function MovimientosPage({
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Cifra tono="verde" valor={bs(ingresos)} texto="Ingresos" />
-        <Cifra tono="rojo" valor={bs(gastos)} texto="Gastos" />
-        <Cifra tono="noche" valor={bs(ingresos - gastos)} texto="Resultado del mes" detalle={giros.length ? `Giros internos: ${netoGiros >= 0 ? "+" : "−"} ${bs(Math.abs(netoGiros))}` : undefined} />
+        <Cifra tono="verde" valor={bs(ingresos)} texto="Ingresos" detalle={girosRecibidos > 0 ? `+ ${bs(girosRecibidos)} recibidos por giros` : undefined} />
+        <Cifra tono="rojo" valor={bs(gastos)} texto="Gastos" detalle={girosEnviados > 0 ? `+ ${bs(girosEnviados)} enviados por giros` : undefined} />
+        <Cifra
+          tono="noche"
+          valor={bs(ingresos - gastos + netoGiros)}
+          texto={giros.length ? "Resultado del mes (con giros)" : "Resultado del mes"}
+          detalle={giros.length ? `Sin giros: ${bs(ingresos - gastos)} · giros ${netoGiros >= 0 ? "+" : "−"} ${bs(Math.abs(netoGiros))}` : undefined}
+        />
         <Cifra valor={bs(suma(conFactura))} texto="Gastos con factura" detalle={`${bs(gastos - suma(conFactura))} sin factura`} />
       </div>
 
