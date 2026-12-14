@@ -114,7 +114,10 @@ export default async function TalleresAcademy({ searchParams }: { searchParams: 
                       Taller{t.evento ? " · evento de Academy" : ""}
                       {t.estado === "terminada" && " · terminado"}
                     </p>
-                    <h3 className="mt-1 text-xl font-bold leading-snug text-noche">{t.nombre}</h3>
+                    <h3 className="mt-1 text-xl font-bold leading-snug text-noche">{t.evento?.titulo ?? t.nombre}</h3>
+                    {t.evento && t.evento.titulo.trim().toLowerCase() !== t.nombre.trim().toLowerCase() && (
+                      <p className="text-xs text-gris">En «Tareas y talleres»: {t.nombre}</p>
+                    )}
                     <p className="mt-1 text-sm text-gris">
                       {[desde && (hasta && hasta !== desde ? `${fecha(desde)} – ${fecha(hasta)}` : fecha(desde)), lugar].filter(Boolean).join(" · ") || "Sin fechas"}
                       {" · "}
@@ -202,7 +205,7 @@ export default async function TalleresAcademy({ searchParams }: { searchParams: 
                 iniciativaInicial={elegido ?? ""}
                 colegios={[...new Set(todos.map((g) => g.colegio.trim()).filter(Boolean))]}
                 mentores={(mentores ?? []) as { id: string; nombre: string; email: string }[]}
-                iniciativas={talleres.filter((t) => t.estado === "activa").map((t) => ({ id: t.id, nombre: t.nombre, tipo: "taller" }))}
+                iniciativas={talleres.filter((t) => t.estado === "activa").map((t) => ({ id: t.id, nombre: t.evento?.titulo ?? t.nombre, tipo: "taller" }))}
               />
               <Boton className="w-full">Crear grupo de taller</Boton>
             </Formulario>
