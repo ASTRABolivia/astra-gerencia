@@ -32,6 +32,8 @@ export type Correo = {
   boton: { texto: string; ruta: string };
   /** Segundo botón, más discreto (ej.: "Ver la tarea"). */
   botonSecundario?: { texto: string; ruta: string };
+  /** Si se indica, "Responder" en el correo le escribe a esta dirección (p. ej. quien llenó un formulario de la web). */
+  responderA?: string;
 };
 
 /** Arma y envía un correo con la identidad del portal. Nunca lanza errores. */
@@ -73,7 +75,7 @@ export async function enviar(c: Correo): Promise<void> {
     ${c.botonSecundario ? `<a href="${URL_PORTAL}${c.botonSecundario.ruta}" style="display:inline-block;margin-left:8px;color:#000422;text-decoration:none;font-weight:700;font-size:15px;padding:11px 22px;border-radius:999px;border:1px solid #c9ccd9">${escapar(c.botonSecundario.texto)}</a>` : ""}
   </td></tr>
   <tr><td style="padding:16px 28px;border-top:1px solid #e4e6ee;font-size:12px;color:#5d6178">
-    Este es un aviso automático del portal interno de ASTRA Bolivia. No respondas a este correo.
+    ${c.responderA ? `Si respondes a este correo, le llega a ${escapar(c.responderA)}.` : "Este es un aviso automático del portal interno de ASTRA Bolivia. No respondas a este correo."}
   </td></tr>
 </table>
 </td></tr></table>
@@ -99,6 +101,7 @@ export async function enviar(c: Correo): Promise<void> {
       from: { name: "Portal ASTRA Bolivia", address: usuario },
       to: c.para,
       subject: c.asunto,
+      ...(c.responderA ? { replyTo: c.responderA } : {}),
       text: texto,
       html,
     });
