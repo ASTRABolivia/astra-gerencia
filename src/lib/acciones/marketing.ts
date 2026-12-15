@@ -170,7 +170,7 @@ function avisarAsignada(piezaId: string, responsableId: string | null, quien: st
   });
 }
 
-export async function crearPieza(_: Estado, fd: FormData): Promise<Estado> {
+async function insertarPieza(fd: FormData): Promise<{ id?: string; error?: string }> {
   const { supabase, perfil } = await obtenerMarketing();
   const r = leerPieza(fd);
   if ("error" in r) return { error: r.error };
@@ -182,7 +182,18 @@ export async function crearPieza(_: Estado, fd: FormData): Promise<Estado> {
   if (error || !data) return { error: "No se pudo guardar. Solo el jefe de Marketing crea publicaciones." };
   avisarAsignada(data.id, r.datos.responsable_id, nombreDe(perfil), perfil.id);
   refrescar();
-  redirect(`/marketing/piezas/${data.id}`);
+  return { id: data.id };
+}
+
+export async function crearPieza(_: Estado, fd: FormData): Promise<Estado> {
+  const r = await insertarPieza(fd);
+  if (!r.id) return { error: r.error };
+  redirect(`/marketing/piezas/${r.id}`);
+}
+
+/** Crear desde el formulario con archivos: devuelve el id para que el navegador suba los archivos y luego abra la publicación. */
+export async function crearPiezaConArchivos(fd: FormData): Promise<{ id?: string; error?: string }> {
+  return insertarPieza(fd);
 }
 
 export async function editarPieza(id: string, _: Estado, fd: FormData): Promise<Estado> {

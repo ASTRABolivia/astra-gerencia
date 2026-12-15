@@ -26,6 +26,17 @@ function subirDirecto(url: string, archivo: File, alAvanzar: (n: number) => void
   });
 }
 
+/** Sube un archivo a la carpeta de Drive de la publicación (directo; plan B por el portal si es chico). */
+export async function subirUnArchivo(piezaId: string, archivo: File, alAvanzar: (n: number) => void): Promise<{ error?: string }> {
+  const inicio = await iniciarSubidaReferencia(piezaId, { nombre: archivo.name, tipo: archivo.type, tamano: archivo.size });
+  if (!inicio.url) return { error: inicio.error };
+  const driveId = await subirDirecto(inicio.url, archivo, alAvanzar);
+  if (driveId) return confirmarSubidaReferencia(piezaId, driveId);
+  const fd = new FormData();
+  fd.set("archivo", archivo);
+  return subirReferenciaPorServidor(piezaId, fd);
+}
+
 export function SubirReferencias({ piezaId }: { piezaId: string }) {
   const router = useRouter();
   const entrada = useRef<HTMLInputElement>(null);
@@ -41,21 +52,7 @@ export function SubirReferencias({ piezaId }: { piezaId: string }) {
     setSubidas((l) => [...l, ...archivos.map((a) => ({ nombre: a.name, avance: 0, estado: "subiendo" as const }))]);
     for (const [k, archivo] of archivos.entries()) {
       const i = base + k;
-      const inicio = await iniciarSubidaReferencia(piezaId, { nombre: archivo.name, tipo: archivo.type, tamano: archivo.size });
-      if (!inicio.url) {
-        cambiar(i, { estado: "error", mensaje: inicio.error });
-        continue;
-      }
-      const driveId = await subirDirecto(inicio.url, archivo, (n) => cambiar(i, { avance: n }));
-      let r;
-      if (driveId) {
-        r = await confirmarSubidaReferencia(piezaId, driveId);
-      } else {
-        // Plan B: el navegador no pudo subir directo a Drive.
-        const fd = new FormData();
-        fd.set("archivo", archivo);
-        r = await subirReferenciaPorServidor(piezaId, fd);
-      }
+      const r = await subirUnArchivo(piezaId, archivo, (n) => cambiar(i, { avance: n }));
       cambiar(i, r.error ? { estado: "error", mensaje: r.error } : { estado: "listo", avance: 100 });
     }
     if (entrada.current) entrada.current.value = "";

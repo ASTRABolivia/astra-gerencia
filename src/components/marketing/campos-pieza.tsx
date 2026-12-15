@@ -133,7 +133,7 @@ export function CamposPieza({
       <label className="block sm:col-span-2">
         <span className={etiqueta}>Link de una publicación de referencia (opcional)</span>
         <input name="referencia_link" type="url" maxLength={500} defaultValue={p?.referencia_link ?? ""} placeholder="https://www.instagram.com/p/…" className={campo} />
-        <span className="mt-1 block text-xs text-gris">Pega el link de una publicación que sirva de ejemplo. Los archivos (documentos, imágenes, videos) se suben en la página de la publicación.</span>
+        <span className="mt-1 block text-xs text-gris">Pega el link de una publicación que sirva de ejemplo. Los archivos (documentos, imágenes, videos) se adjuntan aparte, más abajo o en la página de la publicación.</span>
       </label>
       <label className="block sm:col-span-2">
         <span className={etiqueta}>Texto / brief (opcional)</span>
