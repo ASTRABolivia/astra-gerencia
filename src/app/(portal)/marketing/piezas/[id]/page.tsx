@@ -8,7 +8,7 @@ import { Avatar, Tarjeta, campo, etiqueta } from "@/components/ui";
 import { borrarPieza, editarPieza, marcarPiezaRecibida, moverPieza, publicarPieza, quitarReferencia, revisarPieza } from "@/lib/acciones/marketing";
 import { carpetaPieza } from "@/lib/drive-marketing";
 import { googleConfigurado, leerConexion } from "@/lib/google";
-import { fecha, fechaHora, hoy, nombreDe } from "@/lib/formato";
+import { diaBolivia, fecha, fechaHora, hoy, nombreDe } from "@/lib/formato";
 import { cuentasColaborativas, equipoMarketing, obtenerMarketing } from "@/lib/marketing";
 import {
   ESTADOS_PIEZA,
@@ -191,7 +191,7 @@ export default async function PiezaPage({ params }: { params: Promise<{ id: stri
                       )}
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium text-noche hover:underline">{a.nombre}</span>
-                        <span className="block truncate text-[11px] text-gris">{[pesoArchivo(a.tamano), a.persona ? nombreDe(a.persona).split(" ")[0] : null, fecha(a.subido_en.slice(0, 10))].filter(Boolean).join(" · ")}</span>
+                        <span className="block truncate text-[11px] text-gris">{[pesoArchivo(a.tamano), a.persona ? nombreDe(a.persona).split(" ")[0] : null, fecha(diaBolivia(a.subido_en))].filter(Boolean).join(" · ")}</span>
                       </span>
                     </a>
                     {(jefe || a.subido_por === perfil.id) && (

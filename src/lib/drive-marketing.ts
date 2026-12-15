@@ -1,5 +1,5 @@
 import "server-only";
-import { fecha as fechaTexto, fechaHora, nombreDe } from "./formato";
+import { diaBolivia, fecha as fechaTexto, fechaHora, nombreDe } from "./formato";
 import { DRIVE_API, DRIVE_SUBIDA, sesionDrive, urlCarpeta } from "./google";
 import { ESTADOS_PIEZA, FORMATOS, MOMENTOS, PILARES, PROMOCIONA, REDES, hora5, op, type ArchivoPieza } from "./marketing-opciones";
 import { crearClienteAdmin } from "./supabase/server";
@@ -221,7 +221,7 @@ function wordPieza(p: PiezaDrive, archivos: { nombre: string; url: string; subid
           [3600, 3640, 2100],
           [
             [{ t: "Archivo" }, { t: "Enlace" }, { t: "Subido" }],
-            ...archivos.map((a) => [{ t: a.nombre }, { t: a.url }, { t: `${a.persona ? nombreDe(a.persona) : "—"} · ${fechaTexto(a.subido_en.slice(0, 10))}` }]),
+            ...archivos.map((a) => [{ t: a.nombre }, { t: a.url }, { t: `${a.persona ? nombreDe(a.persona) : "—"} · ${fechaTexto(diaBolivia(a.subido_en))}` }]),
           ],
         )
       : texto("Todavía no hay archivos."),

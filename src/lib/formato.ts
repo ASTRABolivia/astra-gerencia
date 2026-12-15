@@ -43,6 +43,11 @@ export function hoy(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: ZONA }).format(new Date());
 }
 
+/** Día en Bolivia (AAAA-MM-DD) de una fecha y hora guardada en UTC. */
+export function diaBolivia(valor: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: ZONA }).format(new Date(valor));
+}
+
 export function sumarDias(fecha: string, dias: number): string {
   const [a, m, d] = fecha.split("-").map(Number);
   const f = new Date(Date.UTC(a, m - 1, d + dias));
