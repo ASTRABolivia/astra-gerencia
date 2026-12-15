@@ -19,6 +19,7 @@ export const FORMATOS = [
   { valor: "carrusel", texto: "Carrusel", plural: "Carruseles", icono: "▤" },
   { valor: "post", texto: "Post", plural: "Posts", icono: "□" },
   { valor: "divulgativo", texto: "Divulgativo", plural: "Divulgativos", icono: "✦" },
+  { valor: "blog", texto: "Blog", plural: "Blogs", icono: "✎" },
   { valor: "video_corto", texto: "Video corto", plural: "Videos cortos", icono: "▶" },
   { valor: "video_largo", texto: "Video largo", plural: "Videos largos", icono: "▶▶" },
 ] as const;
