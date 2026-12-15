@@ -4,6 +4,7 @@ import { Navegacion, type Vista } from "@/components/navegacion";
 import { Avatar } from "@/components/ui";
 import { cerrarSesion } from "@/lib/acciones/auth";
 import { esAdmin, nombreDe, puedeCrearTareas, rutaArea, textoRoles } from "@/lib/formato";
+import { escribeBlog } from "@/lib/blog";
 import { obtenerSesion } from "@/lib/sesion";
 import type { AreaResumen } from "@/lib/tipos";
 
@@ -31,6 +32,9 @@ export default async function PortalLayout({ children }: { children: React.React
     if (mentor === true) vistas.push({ href: "/academy", texto: "Mis grupos de Academy", punto: "bg-[#44ae97]" });
   }
 
+  // El blog de la web lo escriben el admin y quienes el admin elija.
+  const blog = esAdmin(perfil) || (await escribeBlog(supabase));
+
   const enlaces = [
     { href: "/", texto: "Inicio" },
     { href: "/tareas", texto: "Tareas" },
@@ -39,6 +43,7 @@ export default async function PortalLayout({ children }: { children: React.React
     { href: "/solicitudes", texto: "Solicitar fondos" },
     { href: "/inventario", texto: "Inventario" },
     ...(esAdmin(perfil) ? [{ href: "/equipo", texto: "Equipo" }] : []),
+    ...(blog ? [{ href: "/blog", texto: "Blog" }] : []),
   ];
 
   return (
